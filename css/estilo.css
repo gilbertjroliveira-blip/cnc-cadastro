@@ -736,3 +736,7 @@ table.escala tbody tr:hover td.cancel{box-shadow:inset 0 0 0 2px #F0C2C5}
 .area.sem strong{color:var(--suave)}
 .m-areas .vazio b{color:var(--marinho)}
 @media (max-width:720px){.m-areas{grid-column:1/-1}.areas-grade{grid-template-columns:1fr}}
+
+/* ficha: pergunta de membro na largura toda */
+.fc-largo{grid-column:1/-1}
+#campo-servindo[hidden],#campo-interesse[hidden]{display:none}

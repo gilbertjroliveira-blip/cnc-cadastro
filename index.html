@@ -134,8 +134,8 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
             <div class="ficha-niver" id="ficha-niver" hidden></div>
             <nav class="fc-passos" aria-label="Partes da ficha">
               <a href="#fc-s1" class="ativo"><b>1</b>Dados pessoais</a>
-              <a href="#fc-s2"><b>2</b>Caminhada</a>
-              <a href="#fc-s3"><b>3</b>Situação e observações</a>
+              <a href="#fc-s2"><b>2</b>Caminhada na CNC</a>
+              <a href="#fc-s3"><b>3</b>Observações</a>
             </nav>
           </div>
         </aside>
@@ -164,8 +164,21 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
           </section>
 
           <section class="fc-secao" id="fc-s2">
-            <h3 class="fc-tit"><span>2</span>Caminhada</h3>
+            <h3 class="fc-tit"><span>2</span>Caminhada na CNC</h3>
             <div class="fc-duas">
+              <div class="fc-campo fc-largo"><span class="fc-rot">Já é membro da CNC Church?</span>
+                <div class="opcoes">
+                  <label><input type="radio" name="situacao" value="Membro"><span>Sim, é membro</span></label>
+                  <label><input type="radio" name="situacao" value="Cadastrado" checked><span>Ainda não</span></label>
+                </div></div>
+              <div class="fc-campo" id="campo-servindo"><span class="fc-rot">Já está servindo na CNC?</span>
+                <div class="opcoes">
+                  <label><input type="radio" name="servindoCNC" value="Sim"><span>Sim</span></label>
+                  <label><input type="radio" name="servindoCNC" value="Não"><span>Não</span></label>
+                </div>
+                <div class="qual" data-se="servindoCNC"><label for="f-servqual">Em qual área atua na CNC?</label>
+                  <input type="text" id="f-servqual" name="servindoQual" list="areas-cnc" autocomplete="off" placeholder="Ex.: Louvor, Recepção, Mídia">
+                  <datalist id="areas-cnc"></datalist></div></div>
               <div class="fc-campo"><span class="fc-rot">Já foi batizado nas águas?</span>
                 <div class="opcoes" role="radiogroup">
                   <label><input type="radio" name="batizado" value="Sim"><span>Sim</span></label>
@@ -178,14 +191,6 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
                 </div>
                 <div class="qual" data-se="serviuMinisterio"><label for="f-minant">Se sim, qual?</label>
                   <input type="text" id="f-minant" name="ministerioAnterior" placeholder="Ex.: Louvor, Infantil, Recepção"></div></div>
-              <div class="fc-campo"><span class="fc-rot">Já está servindo na CNC?</span>
-                <div class="opcoes">
-                  <label><input type="radio" name="servindoCNC" value="Sim"><span>Sim</span></label>
-                  <label><input type="radio" name="servindoCNC" value="Não"><span>Não</span></label>
-                </div>
-                <div class="qual" data-se="servindoCNC"><label for="f-servqual">Em qual área atua na CNC?</label>
-                  <input type="text" id="f-servqual" name="servindoQual" list="areas-cnc" autocomplete="off" placeholder="Ex.: Louvor, Recepção, Mídia">
-                  <datalist id="areas-cnc"></datalist></div></div>
               <div class="fc-campo"><span class="fc-rot">Possui algum cargo eclesiástico?</span>
                 <div class="opcoes">
                   <label><input type="radio" name="cargo" value="Sim"><span>Sim</span></label>
@@ -193,7 +198,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
                 </div>
                 <div class="qual" data-se="cargo"><label for="f-cargo">Se sim, qual?</label>
                   <input type="text" id="f-cargo" name="cargoQual" placeholder="Ex.: Diácono, Presbítero, Pastor"></div></div>
-              <div class="fc-campo"><span class="fc-rot">Tem interesse em servir em algum ministério na CNC Church?</span>
+              <div class="fc-campo" id="campo-interesse"><span class="fc-rot">Tem interesse em servir em algum ministério na CNC Church?</span>
                 <div class="opcoes">
                   <label><input type="radio" name="interesseServir" value="Sim"><span>Sim</span></label>
                   <label><input type="radio" name="interesseServir" value="Não"><span>Não</span></label>
@@ -204,14 +209,9 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
           </section>
 
           <section class="fc-secao" id="fc-s3">
-            <h3 class="fc-tit"><span>3</span>Situação e observações</h3>
-            <div class="fc-campo"><span class="fc-rot">Já é membro da CNC Church?</span>
-              <div class="opcoes">
-                <label><input type="radio" name="situacao" value="Membro"><span>Sim, é membro</span></label>
-                <label><input type="radio" name="situacao" value="Cadastrado" checked><span>Ainda não</span></label>
-              </div></div>
-            <div class="fc-campo"><label for="f-obs">Observações</label>
-              <textarea id="f-obs" name="observacoes" rows="3" placeholder="Opcional"></textarea></div>
+            <h3 class="fc-tit"><span>3</span>Observações e cuidados</h3>
+            <div class="fc-campo"><label for="f-obs">Alguma observação ou cuidado especial?</label>
+              <textarea id="f-obs" name="observacoes" rows="4" placeholder="Opcional. Ex.: está passando por um momento difícil, pediu visita, tem alguma questão de saúde, restrição alimentar, acompanhamento pastoral..."></textarea></div>
           </section>
 
           <div class="rodape-form">

@@ -471,7 +471,15 @@ function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); 
 
 /* ---------- ficha ---------- */
 const form = $('#form-ficha');
+// "Já está servindo na CNC?" só para membros; "Tem interesse em servir?" some para quem já serve
+const marcadoForm = nome => form.querySelector(`input[name="${nome}"]:checked`)?.value;
+function atualizarCaminhada() {
+  const membro = marcadoForm('situacao') === 'Membro';
+  $('#campo-servindo').hidden = !membro;
+  $('#campo-interesse').hidden = membro && marcadoForm('servindoCNC') === 'Sim';
+}
 function atualizarQual() {
+  atualizarCaminhada();
   $$('.qual').forEach(q => {
     const marcado = form.querySelector(`input[name="${q.dataset.se}"]:checked`);
     q.classList.toggle('ver', marcado?.value === 'Sim');
@@ -578,6 +586,9 @@ form.addEventListener('submit', async e => {
   const dados = Object.fromEntries(new FormData(form));
   dados.nome = (dados.nome || '').trim().replace(/\s+/g, ' ');
   if (!dados.nome) { aviso('Preencha o nome completo.', true); $('#f-nome').focus(); return; }
+  // perguntas escondidas não valem: quem não é membro não serve na CNC; quem já serve não precisa da pergunta de interesse
+  if (dados.situacao !== 'Membro') dados.servindoCNC = '';
+  if (dados.servindoCNC === 'Sim') dados.interesseServir = '';
   for (const [p, q] of [['serviuMinisterio', 'ministerioAnterior'], ['servindoCNC', 'servindoQual'], ['cargo', 'cargoQual'], ['interesseServir', 'interesseQual']])
     if (dados[p] !== 'Sim') dados[q] = '';
   const anterior = registros.find(r => r.id === dados.id) || {};
