@@ -742,65 +742,89 @@ function desenharAgenda() {
 /* ---------- escala do mês ---------- */
 const cultosDoMes = () => itensDoMes(agAno, agMes).filter(c => !c.aniversario && (c.tipo === 'Culto' || cancelado(c) || Object.values(lerEscala(c)).some(Boolean)));
 const rotuloDia = c => { const d = dataDe(c.data); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} - ${SEMANA[d.getDay()].toUpperCase()}`; };
+const horaCulto = c => c.inicio ? c.inicio.replace(':00', 'h').replace(':', 'h') : '';
 function desenharEscala() {
   const cultos = cultosDoMes();
   $('#ag-escala-tit').textContent = `Escala de ${MESES[agMes].toLowerCase()} de ${agAno}`;
-  $('#ag-escala').innerHTML = cultos.length ? `<table class="escala"><thead><tr><th>${MESES[agMes].slice(0, 3).toUpperCase()}</th>${FUNCOES.map(f => `<th>${f.toUpperCase()}</th>`).join('')}</tr></thead><tbody>
-    ${cultos.map(c => { const e = lerEscala(c); return `<tr data-ag="${esc(c.id)}" title="${esc(c.titulo)}${c.inicio ? ' · ' + esc(c.inicio) : ''}"><th>${rotuloDia(c)}</th>${cancelado(c)
-      ? `<td colspan="${FUNCOES.length}" class="cancel">NÃO HAVERÁ CULTO</td>` : FUNCOES.map(f => `<td class="${e[f] ? '' : 'vago'}">${e[f] ? esc(e[f].toUpperCase()) : '—'}</td>`).join('')}</tr>`; }).join('')}
+  $('#ag-escala').innerHTML = cultos.length ? `<table class="escala"><thead><tr><th>Culto</th>${FUNCOES.map(f => `<th>${f}</th>`).join('')}</tr></thead><tbody>
+    ${cultos.map(c => { const e = lerEscala(c), d = dataDe(c.data); return `<tr data-ag="${esc(c.id)}" title="${esc(c.titulo)} · ${rotuloDia(c)}">
+      <th><span class="esc-quando"><span class="ag-dia"><b>${d.getDate()}</b><small>${SEMANA[d.getDay()]}</small></span>${horaCulto(c) ? `<span class="esc-hora">${horaCulto(c)}</span>` : ''}</span></th>${cancelado(c)
+      ? `<td colspan="${FUNCOES.length}" class="cancel">Não haverá culto</td>` : FUNCOES.map(f => `<td class="${e[f] ? '' : 'vago'}" data-funcao="${f}">${e[f] ? esc(e[f]) : '—'}</td>`).join('')}</tr>`; }).join('')}
     </tbody></table>` : `<div class="vazio">Nenhum culto marcado em ${MESES[agMes].toLowerCase()}.${agendaOk ? ' <a href="#" data-ag-novo-culto="1" style="color:var(--azul);font-weight:800">Adicionar culto</a>' : ''}</div>`;
   $$('.ag-escala-botoes button').forEach(b => b.disabled = !cultos.length);
 }
-// desenha a escala numa imagem (no estilo da escala que a igreja já usa)
+// desenha a escala numa imagem, com o mesmo visual do site (topo azul-marinho e cartão branco)
 async function imagemEscala() {
   const cultos = cultosDoMes();
-  try { await document.fonts.load('900 30px Montserrat'); await document.fonts.load('800 22px Montserrat'); } catch {}
-  const L = 1200, pad = 50, col0 = 230, linha = 66, folga = 18, topo = 250;
-  const altura = topo + linha + folga + cultos.length * (linha + folga) + 90;
-  const cv = document.createElement('canvas'); cv.width = L; cv.height = altura;
+  try { await Promise.all(['900 56px', '800 22px', '700 18px', '600 18px'].map(f => document.fonts.load(f + ' Montserrat'))); } catch {}
+  const L = 1200, M = 40, P = 34, topoH = 300, cartaoY = 236, linha = 84, folga = 12, col0 = 190, cab = 58;
+  const cartaoH = P + cab + cultos.length * (linha + folga) - folga + P;
+  const A = cartaoY + cartaoH + 96;
+  const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
   const g = cv.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, L, altura);
-  // logo e título
-  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo-cnc.png'; });
-  if (logo) { const h = 110, w = logo.naturalWidth / logo.naturalHeight * h; g.drawImage(logo, (L - w) / 2, 30, w, h); }
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#0E1F4D'; g.font = '900 40px Montserrat, sans-serif';
-  g.fillText(`ESCALA DE ${MESES[agMes].toUpperCase()} ${agAno}`, L / 2, 185);
-  g.fillStyle = '#1D4EBA'; g.font = '700 20px Montserrat, sans-serif'; g.fillText('Conectados no céu', L / 2, 222);
-  const larg = (L - pad * 2 - col0) / FUNCOES.length;
+  const MARINHO = '#0E1F4D', AZUL = '#1D4EBA', AZUL2 = '#2B6FE0', SUAVE = '#55627E', CLARO = '#9DB8EE';
+  const ret = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const fonte = (peso, tam, esp = 0) => { g.font = `${peso} ${tam}px Montserrat, sans-serif`; if ('letterSpacing' in g) g.letterSpacing = esp + 'px'; };
   // diminui a letra até caber; se ainda não couber, quebra em duas linhas
-  const texto = (t, x, y, w, peso = 800, tam = 24) => {
-    const fonte = s => g.font = `${peso} ${s}px Montserrat, sans-serif`;
-    let s = tam; fonte(s);
-    while (g.measureText(t).width > w - 16 && s > 17) fonte(--s);
-    if (g.measureText(t).width <= w - 16) { g.fillText(t, x, y); return; }
+  const texto = (t, x, y, w, peso = 800, tam = 22) => {
+    let s = tam; fonte(peso, s);
+    while (g.measureText(t).width > w - 20 && s > 16) fonte(peso, --s);
+    if (g.measureText(t).width <= w - 20 || !t.includes(' ')) { g.fillText(t, x, y); return; }
     const p = t.split(' '); let corte = 1, melhor = Infinity;
     for (let i = 1; i < p.length; i++) { const m = Math.max(g.measureText(p.slice(0, i).join(' ')).width, g.measureText(p.slice(i).join(' ')).width); if (m < melhor) { melhor = m; corte = i; } }
     const l1 = p.slice(0, corte).join(' '), l2 = p.slice(corte).join(' ');
-    s = Math.min(s, 19); fonte(s);
-    while (Math.max(g.measureText(l1).width, g.measureText(l2).width) > w - 16 && s > 11) fonte(--s);
-    g.fillText(l1, x, y - s * .6); g.fillText(l2, x, y + s * .6);
+    s = Math.min(s, 19); fonte(peso, s);
+    while (Math.max(g.measureText(l1).width, g.measureText(l2).width) > w - 20 && s > 11) fonte(peso, --s);
+    g.fillText(l1, x, y - s * .62); g.fillText(l2, x, y + s * .62);
   };
-  const caixa = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
-  let y = topo;
-  caixa(pad, y, L - pad * 2, linha, '#0E4C8F'); g.fillStyle = '#fff';
-  texto(MESES[agMes].slice(0, 3).toUpperCase(), pad + col0 / 2, y + linha / 2, col0, 900, 26);
-  FUNCOES.forEach((f, i) => texto(f.toUpperCase(), pad + col0 + larg * i + larg / 2, y + linha / 2, larg, 900, 26));
-  y += linha + folga;
+  // fundo e topo azul-marinho com arcos, como o topo das páginas
+  g.fillStyle = '#EEF2F9'; g.fillRect(0, 0, L, A);
+  g.save(); ret(0, -60, L, topoH + 60, 48); g.clip();
+  const gr = g.createLinearGradient(0, 0, L * .6, topoH * 1.6); gr.addColorStop(0, '#13296A'); gr.addColorStop(.62, MARINHO); gr.addColorStop(1, '#0A1738');
+  g.fillStyle = gr; g.fillRect(0, 0, L, topoH);
+  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1.2;
+  for (let r = 110; r < 460; r += 16) { g.beginPath(); g.arc(L + 40, topoH + 60, r, 0, Math.PI * 2); g.stroke(); }
+  g.restore();
+  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo-cnc.png'; });
+  if (logo) { // logo em branco
+    const h = 70, w = Math.round(logo.naturalWidth / logo.naturalHeight * h);
+    const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d');
+    g2.drawImage(logo, 0, 0, w, h); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#fff'; g2.fillRect(0, 0, w, h);
+    g.drawImage(c2, M + 10, 36);
+  }
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  fonte(800, 15, 5); g.fillStyle = CLARO; g.fillText('ESCALA DO MÊS', M + 10, 140);
+  fonte(900, 56); g.fillStyle = '#fff'; const mesTxt = MESES[agMes] + ' '; g.fillText(mesTxt, M + 8, 190);
+  const wm = g.measureText(mesTxt).width; g.fillStyle = CLARO; g.fillText(String(agAno), M + 8 + wm, 190);
+  // cartão branco
+  g.save(); g.shadowColor = 'rgba(14,31,77,.22)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
+  ret(M, cartaoY, L - M * 2, cartaoH, 32); g.fillStyle = '#fff'; g.fill(); g.restore();
+  const x0 = M + P, larg = (L - M * 2 - P * 2 - col0) / FUNCOES.length;
+  g.textAlign = 'center'; fonte(800, 15, 2); g.fillStyle = SUAVE;
+  g.textAlign = 'left'; g.fillText('CULTO', x0 + 4, cartaoY + P + 18); g.textAlign = 'center';
+  FUNCOES.forEach((f, i) => { g.fillStyle = AZUL; fonte(800, 15, 2); g.fillText(f.toUpperCase(), x0 + col0 + larg * i + larg / 2, cartaoY + P + 18); });
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  let y = cartaoY + P + cab;
   for (const c of cultos) {
-    const e = lerEscala(c);
-    caixa(pad, y, col0, linha, '#0E4C8F'); g.fillStyle = '#fff'; texto(rotuloDia(c), pad + col0 / 2, y + linha / 2, col0, 800, 24);
-    if (cancelado(c)) {
-      caixa(pad + col0 + 3, y, larg * FUNCOES.length - 3, linha, '#6FA8DC'); g.fillStyle = '#fff';
-      texto('NÃO HAVERÁ CULTO', pad + col0 + larg * FUNCOES.length / 2, y + linha / 2, larg * FUNCOES.length, 800, 24);
-    } else FUNCOES.forEach((f, i) => {
-      const x = pad + col0 + larg * i;
-      caixa(x + 3, y, larg - 3, linha, '#6FA8DC'); g.fillStyle = '#fff';
-      texto((e[f] || '—').toUpperCase(), x + larg / 2, y + linha / 2, larg, 800, 24);
-    });
+    const e = lerEscala(c), d = dataDe(c.data);
+    // selo da data igual ao da agenda
+    const gd = g.createLinearGradient(x0, y, x0 + 66, y + linha); gd.addColorStop(0, AZUL2); gd.addColorStop(1, MARINHO);
+    ret(x0, y + 4, 70, linha - 8, 18); g.fillStyle = gd; g.fill();
+    g.fillStyle = '#fff'; fonte(900, 30); g.fillText(String(d.getDate()), x0 + 35, y + linha / 2 - 9);
+    fonte(800, 13, 1); g.fillText(SEMANA[d.getDay()].toUpperCase(), x0 + 35, y + linha / 2 + 19); if ('letterSpacing' in g) g.letterSpacing = '0px';
+    if (horaCulto(c)) { g.textAlign = 'left'; g.fillStyle = SUAVE; fonte(700, 19); g.fillText(horaCulto(c), x0 + 86, y + linha / 2); g.textAlign = 'center'; }
+    const celula = (x, w, fundo, borda, cor, t, peso) => {
+      ret(x + 5, y, w - 10, linha, 18); g.fillStyle = fundo; g.fill();
+      if (borda) { g.strokeStyle = borda; g.lineWidth = 2; g.stroke(); }
+      g.fillStyle = cor; texto(t, x + w / 2, y + linha / 2, w - 10, peso, 22);
+    };
+    if (cancelado(c)) celula(x0 + col0, larg * FUNCOES.length, '#FCEBEC', null, '#C8323C', 'Não haverá culto', 800);
+    else FUNCOES.forEach((f, i) => e[f]
+      ? celula(x0 + col0 + larg * i, larg, '#F2F6FD', '#DCE5F5', MARINHO, e[f], 800)
+      : celula(x0 + col0 + larg * i, larg, '#fff', '#E6ECF7', '#9DABC5', '—', 700));
     y += linha + folga;
   }
-  g.fillStyle = '#55627E'; g.font = '600 18px Montserrat, sans-serif'; g.fillText('CNC Church', L / 2, altura - 40);
+  g.textAlign = 'center'; fonte(700, 17, 1); g.fillStyle = SUAVE; g.fillText('CNC Church  ·  Conectados no céu', L / 2, A - 46);
   return new Promise(ok => cv.toBlob(b => ok(b), 'image/png'));
 }
 const nomeArquivoEscala = () => `escala-${semAcento(MESES[agMes])}-${agAno}.png`;
