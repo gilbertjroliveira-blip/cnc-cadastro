@@ -139,25 +139,9 @@ main{max-width:1180px;margin:0 auto;padding:0 18px}
 .filtros button{border:0;font:800 13px Montserrat,sans-serif;text-transform:uppercase;padding:10px 16px;border-radius:999px;cursor:pointer;
   background:#fff;color:var(--suave);box-shadow:inset 0 0 0 2px #DCE5F5}
 .filtros button.ativo{background:var(--marinho);color:#fff;box-shadow:none}
-.lista-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
-.lista-top .caixa-busca{flex:1 1 320px;background:#fff}
 .resultados .nome{white-space:normal}
-.grade-lista>*,.resultados>*{min-width:0}
-.grade-lista{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .contagem{font-weight:700;color:var(--suave);font-size:14px;margin:0 0 12px}
 
-/* ficha */
-.ficha{display:grid;grid-template-columns:360px 1fr;gap:34px;align-items:start;padding-top:34px}
-.ficha-lado{position:sticky;top:110px;text-align:center}
-.ficha-lado img{width:230px;margin:0 auto 22px;display:block}
-.ficha-lado .espacado{font-size:20px}
-.ficha-lado .titulo{font-size:58px;margin:6px 0 20px}
-.ficha-lado p{color:var(--suave);font-weight:600;line-height:1.5;margin-top:18px}
-.ficha-lado p b{color:var(--marinho)}
-.ficha-form{padding:38px 40px 30px}
-.grupo{font-weight:900;text-transform:uppercase;font-size:13px;letter-spacing:.3em;color:var(--azul);margin:6px 0 20px;display:flex;align-items:center;gap:12px}
-.grupo::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,#DCE5F5,transparent)}
-.duas{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
 .rodape-form{display:flex;gap:12px;flex-wrap:wrap;align-items:center;border-top:2px solid #EEF2F9;padding-top:24px;margin-top:8px}
 .rodape-form .esp{flex:1}
 .carimbo{font-size:12px;color:var(--suave);font-weight:600;margin-top:14px}
@@ -225,12 +209,6 @@ main{max-width:1180px;margin:0 auto;padding:0 18px}
 
 /* ---------- celular ---------- */
 @media (max-width:960px){
-  .ficha{grid-template-columns:1fr;padding-top:20px}
-  .ficha-lado{position:static}
-  .ficha-lado img{width:150px;margin-bottom:12px}
-  .ficha-lado .titulo{font-size:44px;margin-bottom:0}
-  .ficha-lado p,.ficha-lado .pilula{display:none}
-  .grade-lista{grid-template-columns:1fr}
 }
 @media (max-width:720px){
   header.barra{position:fixed;top:auto;bottom:16px;left:0;right:0;margin:0}
@@ -241,15 +219,12 @@ main{max-width:1180px;margin:0 auto;padding:0 18px}
   nav button svg{width:22px;height:22px}
   #tela-app{padding-top:20px;padding-bottom:120px}
   .logo-celular{display:block!important}
-  .ficha-form{padding:26px 20px 22px}
-  .duas{grid-template-columns:1fr}
   .campo{gap:12px}
   .campo>.icone{flex-basis:40px;width:40px;height:40px;border-radius:11px}
   .rodape-form .pilula{flex:1}
   .rodape-form .esp{display:none}
   .pessoa{flex-wrap:wrap}
   .pessoa .selos{width:100%;justify-content:flex-start;padding-left:58px;margin-top:-4px}
-  .ficha-lado img{display:none}
   .toast{bottom:110px}
   .arcos{display:none}
 }
@@ -426,3 +401,118 @@ body[data-vista=inicio] .logo-celular{display:none!important}
   .ultimos-grade{grid-template-columns:1fr}
 }
 @media (max-width:380px){.rosca-linha{flex-direction:column;align-items:stretch}.rosca{margin:0 auto}}
+
+
+/* ================= NOVA FICHA: coluna azul ao lado ================= */
+body[data-vista=ficha] .logo-celular,body[data-vista=lista] .logo-celular{display:none!important}
+.fc{display:grid;grid-template-columns:350px 1fr;margin-top:22px;border-radius:30px;background:#fff;
+  box-shadow:0 30px 60px -36px rgba(14,31,77,.7);border:1px solid #E1E8F4}
+.fc-azul{position:relative;overflow:hidden;overflow:clip;border-radius:30px 0 0 30px;color:#fff;text-align:center;
+  background:linear-gradient(160deg,var(--marinho2) 0%,var(--marinho) 60%,#0A1738 100%)}
+.fc-azul::before{content:"";position:absolute;left:-300px;top:-320px;width:900px;height:900px;pointer-events:none;
+  background:repeating-conic-gradient(from 90deg at 50% 50%, rgba(255,255,255,.09) 0 2deg, transparent 2deg 8deg);
+  -webkit-mask:radial-gradient(circle,#000 8%,transparent 60%);mask:radial-gradient(circle,#000 8%,transparent 60%)}
+.fc-azul::after{content:"";position:absolute;left:-260px;bottom:-300px;width:560px;height:560px;border-radius:50%;pointer-events:none;
+  background:repeating-radial-gradient(circle, transparent 0 15px, rgba(255,255,255,.1) 15px 16px);
+  -webkit-mask:radial-gradient(circle, transparent 28%, #000 30%, #000 70%, transparent 71%);
+          mask:radial-gradient(circle, transparent 28%, #000 30%, #000 70%, transparent 71%)}
+.fc-azul-dentro{position:sticky;top:96px;z-index:1;padding:38px 30px 34px}
+.fc-logo{height:54px;filter:brightness(0) invert(1);display:block;margin:0 auto 22px}
+.fc-tipo{font-weight:800;font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:#9DB8EE;margin-bottom:18px}
+.fc .foto-previa{width:120px;height:120px;flex:none;margin:0 auto 16px;box-shadow:0 0 0 5px rgba(255,255,255,.22),0 18px 30px -16px rgba(0,0,0,.7)}
+.fc .foto-previa svg{width:42px;height:42px}
+.fc-nome{font-weight:900;font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+.fc-sub{font-weight:600;font-size:14px;color:#C5D3F0;margin-top:5px}
+.fc .foto-botoes{justify-content:center;margin-top:14px}
+.fc-botao{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;cursor:pointer;
+  font:800 12px Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.03em;padding:9px 16px;transition:.15s}
+.fc-botao:hover{background:#fff;color:var(--azul)}
+.fc-botao.perigo:hover{color:var(--vermelho)}
+.fc .ficha-niver{justify-content:center;margin:18px 0 0;border-color:#fff;background:rgba(255,255,255,.14);color:#fff}
+.fc .ficha-niver .bolinho{border-color:#fff}
+.fc-passos{display:flex;flex-direction:column;gap:8px;margin-top:28px;text-align:left}
+.fc-passos a{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border-radius:14px;text-decoration:none;
+  font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);transition:.2s}
+.fc-passos a b{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(255,255,255,.16)}
+.fc-passos a:hover{background:rgba(255,255,255,.16)}
+.fc-passos a.ativo{background:#fff;color:var(--azul);border-color:#fff}
+.fc-passos a.ativo b{background:var(--azul);color:#fff}
+
+.fc-form{padding:36px 40px 30px;min-width:0}
+.fc-secao{scroll-margin-top:110px;padding-bottom:10px;margin-bottom:22px;border-bottom:2px solid #EEF2F9}
+.fc-tit{display:flex;align-items:center;gap:12px;font-weight:900;text-transform:uppercase;font-size:15px;letter-spacing:.05em;color:var(--marinho);margin-bottom:20px}
+.fc-tit span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--azul);color:#fff;font-size:13px;letter-spacing:0}
+.fc-duas{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.fc-campo{margin-bottom:18px;min-width:0}
+.fc-campo>label,.fc-rot,.fc .qual label{display:block;font-weight:800;font-size:12px;text-transform:uppercase;color:var(--suave);letter-spacing:.03em;margin-bottom:8px;line-height:1.35}
+.fc input[type=text],.fc input[type=tel],.fc input[type=date],.fc select,.fc textarea{
+  background-color:#F2F6FD;border:0;border-radius:14px;padding:13px 14px;font-size:16px;box-shadow:inset 0 0 0 2px #DCE5F5;transition:box-shadow .2s}
+.fc select{background-position:right 14px center}
+.fc input:focus,.fc select:focus,.fc textarea:focus{box-shadow:inset 0 0 0 2px var(--azul);background-color:#fff}
+.fc .qual{margin-top:12px}
+.fc .rodape-form{border-top:0;padding-top:4px;margin-top:0}
+
+/* ================= MEMBROS: filtros na lateral ================= */
+.painel-lista{padding-bottom:110px}
+.painel-lista .topo-saudacao{margin-bottom:0}
+.painel-lista .busca-topo{margin-top:22px}
+.ml{position:relative;z-index:2;display:grid;grid-template-columns:280px 1fr;gap:18px;margin:-76px 22px 0;align-items:start}
+.ml-lado{padding:22px;position:sticky;top:96px;min-width:0}
+.ml-tit{font-weight:900;text-transform:uppercase;font-size:13px;letter-spacing:.06em;color:var(--marinho);margin:0 0 12px}
+.ml-lado .filtros{flex-direction:column;gap:6px;margin-bottom:22px}
+.ml-lado .filtros button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:12px 14px;border-radius:14px;
+  background:#F5F8FD;color:var(--marinho);box-shadow:none;font-size:13px}
+.ml-lado .filtros button b{font-weight:900;color:var(--azul)}
+.ml-lado .filtros button:hover{background:#E9F0FB}
+.ml-lado .filtros button.ativo{background:var(--azul);color:#fff}
+.ml-lado .filtros button.ativo b{color:#fff}
+.ml-ordem{margin-bottom:22px}
+.ml-ordem span{padding:9px 18px;font-size:13px}
+.ml-botoes{display:flex;flex-direction:column;gap:8px;border-top:2px solid #EEF2F9;padding-top:18px}
+.ml-botoes .pilula{width:100%}
+.ml-lista{padding:20px 20px 14px;min-width:0}
+.ml-linhas{display:flex;flex-direction:column;gap:10px}
+.ml-linha{display:flex;gap:8px;min-width:0}
+.ml-linha .pessoa{flex:1;min-width:0;flex-wrap:nowrap}
+.ml-linha .pessoa .selos{width:auto;padding:0;margin:0;flex:none;max-width:45%}
+.ml-linha .det b{color:var(--azul);font-weight:800}
+.ml-whats{flex:0 0 48px;border-radius:16px;display:grid;place-items:center;background:#E3F4EC;color:var(--verde);transition:.15s}
+.ml-whats svg{width:22px;height:22px}
+.ml-whats:hover{background:var(--verde);color:#fff}
+
+@media (max-width:960px){
+  .fc{grid-template-columns:minmax(0,1fr)}
+  .fc-azul{border-radius:30px 30px 0 0}
+  .fc-azul-dentro{position:static;padding:28px 22px 24px}
+  .fc-passos{flex-direction:row;overflow-x:auto;margin-top:20px;scrollbar-width:none}
+  .fc-passos a{flex:none;font-size:12.5px}
+  .ml{grid-template-columns:minmax(0,1fr)}
+  .ml-lado{position:static}
+  .ml-lado .filtros{flex-direction:row;flex-wrap:wrap}
+  .ml-lado .filtros button{width:auto;gap:8px;padding:10px 14px}
+  .ml-botoes{flex-direction:row}
+  .ml-botoes .pilula{width:auto;flex:1}
+}
+@media (max-width:720px){
+  .fc{margin:-20px -18px 0;border-radius:0 0 30px 30px;border:0}
+  .fc-azul{border-radius:0}
+  .fc-logo{height:38px;margin-bottom:10px}
+  .fc-tipo{margin-bottom:14px}
+  .fc-nome{font-size:19px}
+  .fc .foto-previa{width:84px;height:84px;margin-bottom:12px}
+  .fc-form{padding:26px 18px 22px}
+  .fc-duas{grid-template-columns:1fr}
+  .painel-lista{padding-bottom:96px}
+  .ml{margin:-70px 0 0;gap:14px}
+  .ml-lado{padding:18px}
+  .ml-lado .filtros{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px 18px;padding:0 18px;scrollbar-width:none}
+  .ml-lado .filtros button{flex:none}
+  .ml-lista{padding:14px 12px 10px}
+  .ml-linha{position:relative}
+  .ml-linha .pessoa{flex-wrap:wrap;padding-bottom:12px}
+  .ml-linha .pessoa .selos{flex:1 1 100%;width:100%;max-width:none;min-height:38px;align-items:center;padding:0 96px 0 0;margin-top:6px}
+  .ml-whats,.ml-linha .lixo{position:absolute;bottom:12px;width:38px;height:38px;border-radius:12px}
+  .ml-linha .lixo{right:12px}
+  .ml-whats{right:56px}
+  .ml-whats svg,.ml-linha .lixo svg{width:18px;height:18px}
+}

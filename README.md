@@ -16,6 +16,8 @@ Página para cadastrar e consultar os membros da CNC Church, pelo computador ou 
 - **Foto de perfil** em cada ficha (opcional), mostrada na lista e no aviso de aniversário. No aviso, o botão **Enviar foto e mensagem** manda os dois para o WhatsApp: no celular abre o compartilhar (escolha o WhatsApp); no computador a foto é copiada e a conversa abre com a mensagem pronta, é só colar (Ctrl+V). Para a foto ficar guardada, a planilha precisa estar com o script atual de `backend/planilha-google.gs` (Implantar > Gerenciar implantações > Editar > Nova versão)
 - Ao atualizar a página já logado, continua logado e volta para a mesma tela (ou a mesma ficha)
 - **Início em painel**: topo azul com saudação conforme a hora, data de hoje e resumo (aniversários de hoje e fichas dos últimos 7 dias), busca grande (tecla `/`), gráfico de membros, batizados e quem quer servir em %, aniversariantes dos próximos 7 dias com WhatsApp e os 6 últimos cadastros
+- **Nova ficha com coluna azul ao lado**: foto e prévia da pessoa (nome, idade e estado civil) que se monta enquanto digita, e as etapas 1 Dados pessoais, 2 Caminhada, 3 Situação e observações
+- **Membros com filtros na lateral**: topo azul com a busca, filtros com a quantidade de cada um, ordem A–Z ou Recentes, botão de WhatsApp em cada pessoa
 
 ## Estrutura
 

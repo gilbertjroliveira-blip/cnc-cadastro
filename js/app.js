@@ -281,16 +281,35 @@ function linha(r) {
 const fotoValida = f => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f || '');
 const avatarHtml = r => fotoValida(r.foto) ? `<img src="${r.foto}" alt="" loading="lazy">` : esc(iniciais(r.nome));
 const ordenados = () => [...registros].sort((a, b) => semAcento(a.nome).localeCompare(semAcento(b.nome)));
+const FILTROS = {todos: () => true, membros: ehMembro, nao: r => !ehMembro(r), batizados: ehBatizado, servir: querServir};
+const recentes = () => [...registros].sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+function linhaLista(r) {
+  const selos = [
+    ehMembro(r) ? '<span class="selo membro">Membro</span>' : '<span class="selo nao">Não membro</span>',
+    ehBatizado(r) ? '<span class="selo batizado">Batizado</span>' : '',
+    querServir(r) ? '<span class="selo servir">Quer servir</span>' : ''
+  ].join('');
+  const det = [r.telefone || 'Sem telefone', idade(r.nascimento)].filter(Boolean).join(' · ');
+  const niver = textoAniversario(r);
+  const tel = digitos(r.telefone);
+  return `<div class="ml-linha"><button class="pessoa ${niver ? 'niver' : ''}" data-id="${esc(r.id)}">
+    <span class="avatar">${avatarHtml(r)}${niver ? `<i class="bolinho">${ICONE_BOLO}</i>` : ''}</span>
+    <span class="info"><div class="nome">${esc(r.nome)}</div><div class="det">${esc(det)}${niver ? ` · <b>${niver}</b>` : ''}</div></span>
+    <span class="selos">${selos}</span></button>
+    ${tel.length >= 10 ? `<a class="ml-whats" href="https://wa.me/55${tel}" target="_blank" rel="noopener" title="Abrir conversa no WhatsApp" aria-label="Abrir conversa com ${esc(r.nome)} no WhatsApp">${ICONE_WHATS}</a>` : ''}
+    <button class="lixo" data-excluir="${esc(r.id)}" title="Excluir ficha" aria-label="Excluir a ficha de ${esc(r.nome)}">${ICONE_LIXO}</button></div>`;
+}
 function desenharLista() {
   const termo = $('#busca-lista').value;
-  const f = {
-    todos: () => true, membros: ehMembro, nao: r => !ehMembro(r), batizados: ehBatizado, servir: querServir
-  }[filtro];
-  const lista = ordenados().filter(r => f(r) && bate(r, termo));
+  const base = ($('#ordem input:checked')?.value === 'recentes' ? recentes() : ordenados()).filter(r => bate(r, termo));
+  $$('[data-conta]').forEach(b => b.textContent = base.filter(FILTROS[b.dataset.conta]).length);
+  const lista = base.filter(FILTROS[filtro]);
+  $('#lista-total').textContent = '· ' + plural(registros.length, '1 pessoa', `${registros.length} pessoas`);
   $('#contagem').textContent = lista.length === 1 ? '1 pessoa encontrada' : `${lista.length} pessoas encontradas`;
-  $('#lista').innerHTML = lista.length ? lista.map(linha).join('')
-    : `<div class="vazio" style="grid-column:1/-1">${registros.length ? 'Ninguém encontrado com essa busca.' : 'Nenhuma ficha cadastrada ainda.'}</div>`;
+  $('#lista').innerHTML = lista.length ? lista.map(linhaLista).join('')
+    : `<div class="vazio">${registros.length ? 'Ninguém encontrado com essa busca.' : 'Nenhuma ficha cadastrada ainda.'}</div>`;
 }
+$('#ordem').addEventListener('change', desenharLista);
 function desenharBuscaRapida() {
   const termo = $('#busca-rapida').value;
   const alvo = $('#resultados-rapidos');
@@ -429,7 +448,7 @@ $('#f-tel').addEventListener('input', e => { e.target.value = mascaraTel(e.targe
 function novaFicha() {
   form.reset();
   form.id.value = ''; form.criadoEm.value = '';
-  $('#ficha-titulo').innerHTML = 'Novos<br>Membros';
+  $('#ficha-titulo').textContent = 'Nova ficha';
   $('#btn-excluir').style.display = 'none';
   $('#btn-whats').style.display = 'none';
   $('#carimbo').textContent = '';
@@ -437,6 +456,7 @@ function novaFicha() {
   form.foto.value = '';
   mostrarFoto();
   atualizarQual();
+  atualizarPrevia();
 }
 function abrirFicha(id) {
   const r = registros.find(x => x.id === id); if (!r) return;
@@ -447,7 +467,7 @@ function abrirFicha(id) {
     else el.value = r[el.name] ?? '';
   }
   mostrarFoto();
-  $('#ficha-titulo').innerHTML = 'Editar<br>Cadastro';
+  $('#ficha-titulo').textContent = 'Editar cadastro';
   $('#btn-excluir').style.display = '';
   const niver = textoAniversario(r);
   $('#ficha-niver').hidden = !niver;
@@ -456,8 +476,26 @@ function abrirFicha(id) {
   if (tel.length >= 10) { $('#btn-whats').href = 'https://wa.me/55' + tel; $('#btn-whats').style.display = ''; }
   $('#carimbo').textContent = [r.criadoEm && 'Cadastrado em ' + dataBR(r.criadoEm), r.atualizadoEm && r.atualizadoEm !== r.criadoEm && 'atualizado em ' + dataBR(r.atualizadoEm)].filter(Boolean).join(', ');
   atualizarQual();
+  atualizarPrevia();
   irPara('ficha');
 }
+/* ---------- coluna azul: prévia da pessoa e etapas ---------- */
+function atualizarPrevia() {
+  $('#prev-nome').textContent = $('#f-nome').value.trim() || 'Nova pessoa';
+  $('#prev-sub').textContent = [idade($('#f-nasc').value), $('#f-civil').value].filter(Boolean).join(' · ') || 'Preencha os dados da ficha';
+}
+['#f-nome', '#f-nasc', '#f-civil'].forEach(s => { $(s).addEventListener('input', atualizarPrevia); $(s).addEventListener('change', atualizarPrevia); });
+$$('.fc-passos a').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault(); $(a.getAttribute('href')).scrollIntoView({behavior: 'smooth', block: 'start'});
+}));
+window.addEventListener('scroll', () => {
+  if (!$('#vista-ficha').classList.contains('ativa')) return;
+  let atual = 'fc-s1';
+  $$('.fc-secao').forEach(sec => { if (sec.getBoundingClientRect().top < innerHeight * .4) atual = sec.id; });
+  if (innerHeight + scrollY >= document.body.scrollHeight - 4) atual = 'fc-s3';
+  $$('.fc-passos a').forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === '#' + atual));
+}, {passive: true});
+
 /* ---------- foto de perfil ---------- */
 const ICONE_CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 function mostrarFoto() {

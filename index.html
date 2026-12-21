@@ -99,160 +99,153 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       <div class="modo" id="modo"></div>
     </div>
 
-    <!-- ---------- FICHA ---------- -->
+    <!-- ---------- FICHA (coluna azul ao lado) ---------- -->
     <div class="vista" id="vista-ficha">
-      <div class="ficha">
-        <aside class="ficha-lado">
-          <img src="img/logo-cnc.png" alt="CNC Church">
-          <div class="espacado">Ficha de</div>
-          <div class="titulo" id="ficha-titulo">Novos<br>Membros</div>
-          <p>Que alegria ter você com a gente.<br><b>Você é parte da família CNC Church.</b></p>
-        </aside>
+      <form class="fc" id="form-ficha" novalidate>
+        <input type="hidden" name="id">
+        <input type="hidden" name="criadoEm">
+        <input type="hidden" name="foto" id="f-foto">
 
-        <form class="cartao ficha-form" id="form-ficha" novalidate>
-          <input type="hidden" name="id">
-          <input type="hidden" name="criadoEm">
-          <input type="hidden" name="foto" id="f-foto">
-
-          <div class="ficha-niver" id="ficha-niver" hidden></div>
-          <div class="grupo">Dados pessoais</div>
-          <div class="foto-campo">
+        <aside class="fc-azul">
+          <div class="fc-azul-dentro">
+            <img class="fc-logo" src="img/logo-cnc.png" alt="CNC Church">
+            <div class="fc-tipo" id="ficha-titulo">Nova ficha</div>
             <button type="button" class="foto-previa" id="foto-previa" aria-label="Escolher foto de perfil"></button>
-            <div class="foto-acoes">
-              <div class="rotulo">Foto de perfil</div>
-              <div class="foto-botoes">
-                <button type="button" class="pilula claro peq" id="btn-foto">Adicionar foto</button>
-                <button type="button" class="pilula perigo peq" id="btn-foto-remover" style="display:none">Remover</button>
-              </div>
-              <small>Opcional. Tire uma foto ou escolha uma imagem do aparelho.</small>
+            <div class="fc-nome" id="prev-nome">Nova pessoa</div>
+            <div class="fc-sub" id="prev-sub">Preencha os dados da ficha</div>
+            <div class="foto-botoes">
+              <button type="button" class="fc-botao" id="btn-foto">Adicionar foto</button>
+              <button type="button" class="fc-botao perigo" id="btn-foto-remover" style="display:none">Remover</button>
             </div>
             <input type="file" id="f-foto-arquivo" accept="image/*" hidden>
+            <div class="ficha-niver" id="ficha-niver" hidden></div>
+            <nav class="fc-passos" aria-label="Partes da ficha">
+              <a href="#fc-s1" class="ativo"><b>1</b>Dados pessoais</a>
+              <a href="#fc-s2"><b>2</b>Caminhada</a>
+              <a href="#fc-s3"><b>3</b>Situação e observações</a>
+            </nav>
           </div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
-            <div class="corpo"><label class="rotulo" for="f-nome">Nome completo</label>
-              <input type="text" id="f-nome" name="nome" autocomplete="off" required></div>
-          </div>
-          <div class="duas">
-            <div class="campo">
-              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
-              <div class="corpo"><label class="rotulo" for="f-nasc">Data de nascimento</label>
+        </aside>
+
+        <div class="fc-form">
+          <section class="fc-secao" id="fc-s1">
+            <h3 class="fc-tit"><span>1</span>Dados pessoais</h3>
+            <div class="fc-campo"><label for="f-nome">Nome completo</label>
+              <input type="text" id="f-nome" name="nome" autocomplete="off" required placeholder="Nome e sobrenome"></div>
+            <div class="fc-duas">
+              <div class="fc-campo"><label for="f-nasc">Data de nascimento</label>
                 <input type="date" id="f-nasc" name="nascimento"></div>
-            </div>
-            <div class="campo">
-              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 005 5L14 13l5 2v3a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2"/></svg></div>
-              <div class="corpo"><label class="rotulo" for="f-tel">Telefone / WhatsApp</label>
+              <div class="fc-campo"><label for="f-tel">Telefone / WhatsApp</label>
                 <input type="tel" id="f-tel" name="telefone" inputmode="tel" placeholder="(__) _____-____"></div>
             </div>
-          </div>
-          <div class="duas">
-            <div class="campo">
-              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/></svg></div>
-              <div class="corpo"><label class="rotulo" for="f-civil">Estado civil</label>
+            <div class="fc-duas">
+              <div class="fc-campo"><label for="f-civil">Estado civil</label>
                 <select id="f-civil" name="estadoCivil">
                   <option value="">Selecione</option>
                   <option>Solteiro(a)</option><option>Casado(a)</option><option>União estável</option>
                   <option>Divorciado(a)</option><option>Viúvo(a)</option>
                 </select></div>
+              <div class="fc-campo"><label for="f-igreja">Igreja anterior</label>
+                <input type="text" id="f-igreja" name="igrejaAnterior" autocomplete="off" placeholder="Opcional"></div>
             </div>
-            <div class="campo">
-              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5M9.5 4.5h5"/><path d="M5 21V12l7-5 7 5v9"/><path d="M10 21v-4h4v4"/></svg></div>
-              <div class="corpo"><label class="rotulo" for="f-igreja">Igreja anterior</label>
-                <input type="text" id="f-igreja" name="igrejaAnterior" autocomplete="off"></div>
+          </section>
+
+          <section class="fc-secao" id="fc-s2">
+            <h3 class="fc-tit"><span>2</span>Caminhada</h3>
+            <div class="fc-duas">
+              <div class="fc-campo"><span class="fc-rot">Já foi batizado nas águas?</span>
+                <div class="opcoes" role="radiogroup">
+                  <label><input type="radio" name="batizado" value="Sim"><span>Sim</span></label>
+                  <label><input type="radio" name="batizado" value="Não"><span>Não</span></label>
+                </div></div>
+              <div class="fc-campo"><span class="fc-rot">Já serviu em algum ministério?</span>
+                <div class="opcoes">
+                  <label><input type="radio" name="serviuMinisterio" value="Sim"><span>Sim</span></label>
+                  <label><input type="radio" name="serviuMinisterio" value="Não"><span>Não</span></label>
+                </div>
+                <div class="qual" data-se="serviuMinisterio"><label for="f-minant">Se sim, qual?</label>
+                  <input type="text" id="f-minant" name="ministerioAnterior" placeholder="Ex.: Louvor, Infantil, Recepção"></div></div>
+              <div class="fc-campo"><span class="fc-rot">Possui algum cargo eclesiástico?</span>
+                <div class="opcoes">
+                  <label><input type="radio" name="cargo" value="Sim"><span>Sim</span></label>
+                  <label><input type="radio" name="cargo" value="Não"><span>Não</span></label>
+                </div>
+                <div class="qual" data-se="cargo"><label for="f-cargo">Se sim, qual?</label>
+                  <input type="text" id="f-cargo" name="cargoQual" placeholder="Ex.: Diácono, Presbítero, Pastor"></div></div>
+              <div class="fc-campo"><span class="fc-rot">Tem interesse em servir em algum ministério na CNC Church?</span>
+                <div class="opcoes">
+                  <label><input type="radio" name="interesseServir" value="Sim"><span>Sim</span></label>
+                  <label><input type="radio" name="interesseServir" value="Não"><span>Não</span></label>
+                </div>
+                <div class="qual" data-se="interesseServir"><label for="f-int">Se sim, qual?</label>
+                  <input type="text" id="f-int" name="interesseQual"></div></div>
             </div>
-          </div>
+          </section>
 
-          <div class="grupo">Caminhada</div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg></div>
-            <div class="corpo"><span class="rotulo">Já foi batizado nas águas?</span>
-              <div class="opcoes" role="radiogroup">
-                <label><input type="radio" name="batizado" value="Sim"><span>Sim</span></label>
-                <label><input type="radio" name="batizado" value="Não"><span>Não</span></label>
-              </div></div>
-          </div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V5.5a1.5 1.5 0 013 0V10M10 9.5V4a1.5 1.5 0 013 0v6M13 9.5V5a1.5 1.5 0 013 0v6M16 10a1.5 1.5 0 013 0v4a7 7 0 01-7 7h-1a6 6 0 01-5-3l-2.5-4.5a1.5 1.5 0 012.6-1.5L7 14"/></svg></div>
-            <div class="corpo"><span class="rotulo">Já serviu em algum ministério?</span>
-              <div class="opcoes">
-                <label><input type="radio" name="serviuMinisterio" value="Sim"><span>Sim</span></label>
-                <label><input type="radio" name="serviuMinisterio" value="Não"><span>Não</span></label>
-              </div>
-              <div class="qual" data-se="serviuMinisterio"><label class="rotulo" for="f-minant">Se sim, qual?</label>
-                <input type="text" id="f-minant" name="ministerioAnterior" placeholder="Ex.: Louvor, Infantil, Recepção"></div></div>
-          </div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></div>
-            <div class="corpo"><span class="rotulo">Possui algum cargo eclesiástico?</span>
-              <div class="opcoes">
-                <label><input type="radio" name="cargo" value="Sim"><span>Sim</span></label>
-                <label><input type="radio" name="cargo" value="Não"><span>Não</span></label>
-              </div>
-              <div class="qual" data-se="cargo"><label class="rotulo" for="f-cargo">Se sim, qual?</label>
-                <input type="text" id="f-cargo" name="cargoQual" placeholder="Ex.: Diácono, Presbítero, Pastor"></div></div>
-          </div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.5-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.5-7.5 10-7.5 10z"/></svg></div>
-            <div class="corpo"><span class="rotulo">Tem interesse em servir em algum ministério na CNC Church?</span>
-              <div class="opcoes">
-                <label><input type="radio" name="interesseServir" value="Sim"><span>Sim</span></label>
-                <label><input type="radio" name="interesseServir" value="Não"><span>Não</span></label>
-              </div>
-              <div class="qual" data-se="interesseServir"><label class="rotulo" for="f-int">Se sim, qual?</label>
-                <input type="text" id="f-int" name="interesseQual"></div></div>
-          </div>
-
-          <div class="grupo">Situação na igreja</div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg></div>
-            <div class="corpo"><span class="rotulo">Já é membro da CNC Church?</span>
+          <section class="fc-secao" id="fc-s3">
+            <h3 class="fc-tit"><span>3</span>Situação e observações</h3>
+            <div class="fc-campo"><span class="fc-rot">Já é membro da CNC Church?</span>
               <div class="opcoes">
                 <label><input type="radio" name="situacao" value="Membro"><span>Sim, é membro</span></label>
                 <label><input type="radio" name="situacao" value="Cadastrado" checked><span>Ainda não</span></label>
               </div></div>
-          </div>
-          <div class="campo">
-            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg></div>
-            <div class="corpo"><label class="rotulo" for="f-obs">Observações</label>
-              <textarea id="f-obs" name="observacoes" rows="2" placeholder="Opcional"></textarea></div>
-          </div>
+            <div class="fc-campo"><label for="f-obs">Observações</label>
+              <textarea id="f-obs" name="observacoes" rows="3" placeholder="Opcional"></textarea></div>
+          </section>
 
           <div class="rodape-form">
-            <button type="submit" class="pilula" id="btn-salvar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Salvar ficha</button>
-            <button type="button" class="pilula claro" id="btn-cancelar">Cancelar</button>
-            <a class="pilula marinho peq" id="btn-whats" target="_blank" rel="noopener" style="display:none">WhatsApp</a>
-            <span class="esp"></span>
             <button type="button" class="pilula perigo peq" id="btn-excluir" style="display:none">Excluir ficha</button>
+            <a class="pilula claro peq fc-whats" id="btn-whats" target="_blank" rel="noopener" style="display:none">WhatsApp</a>
+            <span class="esp"></span>
+            <button type="button" class="pilula claro" id="btn-cancelar">Cancelar</button>
+            <button type="submit" class="pilula" id="btn-salvar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Salvar ficha</button>
           </div>
           <div class="carimbo" id="carimbo"></div>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
 
-    <!-- ---------- LISTA ---------- -->
+    <!-- ---------- MEMBROS (filtros na lateral) ---------- -->
     <div class="vista" id="vista-lista">
-      <div class="secao-tit" style="margin-top:34px">
-        <h2>Pessoas <em>cadastradas</em></h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="pilula claro peq" id="btn-exportar">Baixar planilha</button>
-          <button class="pilula peq" data-ir="ficha">+ Nova ficha</button>
+      <section class="painel-topo painel-lista">
+        <div class="topo-raios"></div><div class="topo-arcos"></div>
+        <div class="topo-dentro">
+          <div class="topo-data">Cadastros</div>
+          <h1 class="topo-saudacao">Membros <em id="lista-total"></em></h1>
+        </div>
+        <div class="busca-topo">
+          <label class="caixa-vidro">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input type="text" id="busca-lista" placeholder="Buscar por nome ou telefone" aria-label="Buscar por nome ou telefone" autocomplete="off">
+          </label>
+        </div>
+      </section>
+
+      <div class="ml">
+        <aside class="cartao ml-lado">
+          <h3 class="ml-tit">Filtrar</h3>
+          <div class="filtros" id="filtros">
+            <button data-f="todos" class="ativo">Todos <b data-conta="todos"></b></button>
+            <button data-f="membros">Membros <b data-conta="membros"></b></button>
+            <button data-f="nao">Não membros <b data-conta="nao"></b></button>
+            <button data-f="batizados">Batizados <b data-conta="batizados"></b></button>
+            <button data-f="servir">Querem servir <b data-conta="servir"></b></button>
+          </div>
+          <h3 class="ml-tit">Ordenar</h3>
+          <div class="opcoes ml-ordem" id="ordem">
+            <label><input type="radio" name="ordem" value="az" checked><span>A–Z</span></label>
+            <label><input type="radio" name="ordem" value="recentes"><span>Recentes</span></label>
+          </div>
+          <div class="ml-botoes">
+            <button class="pilula claro peq" id="btn-exportar">Exportar planilha</button>
+            <button class="pilula peq" data-ir="ficha">+ Nova ficha</button>
+          </div>
+        </aside>
+        <div class="cartao ml-lista">
+          <p class="contagem" id="contagem"></p>
+          <div class="ml-linhas" id="lista"></div>
         </div>
       </div>
-      <div class="lista-top">
-        <label class="caixa-busca">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-          <input type="text" id="busca-lista" placeholder="Buscar por nome ou telefone" aria-label="Buscar por nome ou telefone">
-        </label>
-        <div class="filtros" id="filtros">
-          <button data-f="todos" class="ativo">Todos</button>
-          <button data-f="membros">Membros</button>
-          <button data-f="nao">Não membros</button>
-          <button data-f="batizados">Batizados</button>
-          <button data-f="servir">Querem servir</button>
-        </div>
-      </div>
-      <p class="contagem" id="contagem"></p>
-      <div class="grade-lista" id="lista"></div>
     </div>
 
     <!-- ---------- AGENDA (em construção) ---------- -->
