@@ -721,3 +721,18 @@ table.escala tbody tr:hover td.cancel{box-shadow:inset 0 0 0 2px #F0C2C5}
 .ceu-p .luz{left:-30%;top:-10%;width:160%;height:60%}
 @media (max-width:720px){.ceu .so-pc{display:none}}
 @media (prefers-reduced-motion:reduce){.ceu *{animation:none!important}}
+
+/* Início: áreas em que servem na CNC */
+.m-areas{grid-column:span 12}
+.areas-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.area{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 10px;text-align:left;cursor:pointer;font-family:inherit;color:var(--marinho);
+  border:0;background:#F2F6FD;border-radius:16px;padding:12px 14px;transition:.15s}
+.area:hover{background:#E6EEFB}
+.area-nome{font-weight:800;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.area strong{font-size:20px;font-weight:900;color:var(--azul)}
+.area-barra{grid-column:1/-1;height:6px;background:#DCE5F5;border-radius:9px;overflow:hidden}
+.area-barra i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--azul),var(--azul2));transition:width .8s ease}
+.area.sem .area-nome{color:var(--suave);font-weight:700}
+.area.sem strong{color:var(--suave)}
+.m-areas .vazio b{color:var(--marinho)}
+@media (max-width:720px){.m-areas{grid-column:1/-1}.areas-grade{grid-template-columns:1fr}}

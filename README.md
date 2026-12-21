@@ -20,7 +20,7 @@ Página para cadastrar e consultar os membros da CNC Church, pelo computador ou 
 - Ao atualizar a página já logado, continua logado e volta para a mesma tela (ou a mesma ficha)
 - **Início em painel**: topo azul com saudação conforme a hora, data de hoje e resumo (aniversários de hoje e fichas dos últimos 7 dias), busca grande (tecla `/`), gráfico de membros, batizados e quem quer servir em %, aniversariantes dos próximos 7 dias com WhatsApp e os 6 últimos cadastros
 - **Nova ficha com coluna azul ao lado**: foto e prévia da pessoa (nome, idade e estado civil) que se monta enquanto digita, e as etapas 1 Dados pessoais, 2 Caminhada, 3 Situação e observações
-- **Pergunta "Já está servindo na CNC?"** na ficha (Sim/Não), com cartão "Já servem na CNC" no Início separado de "Querem servir", filtro na lista de Membros e coluna no exportar. Precisa do script atual da planilha (coluna `servindoCNC`)
+- **Pergunta "Já está servindo na CNC?"** na ficha (Sim/Não; no Sim, "Em qual área atua na CNC?" com sugestões), cartão "Onde servem na CNC" no Início com a quantidade por área, com cartão "Já servem na CNC" no Início separado de "Querem servir", filtro na lista de Membros e coluna no exportar. Precisa do script atual da planilha (coluna `servindoCNC`)
 - **Login novo**: logo grande à esquerda com "Ficha de Membros" e "Conectados no céu", e o cartão de entrar à direita (no celular, tudo em uma coluna)
 - **Membros com filtros na lateral**: topo azul com a busca, filtros com a quantidade de cada um, ordem A–Z ou Recentes, botão de WhatsApp em cada pessoa
 

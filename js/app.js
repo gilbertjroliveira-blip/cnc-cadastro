@@ -209,7 +209,32 @@ function desenharNumeros() {
       <span class="m-pct"><b>${p}%</b> do total de cadastros</span>
       <div class="barra-p" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i data-w="${p}"></i></div>`;
   }
-  requestAnimationFrame(() => $$('.mosaico .barra-p i').forEach(i => i.style.width = i.dataset.w + '%'));
+  desenharAreas();
+  requestAnimationFrame(() => $$('.mosaico .barra-p i, .m-areas .area-barra i').forEach(i => i.style.width = i.dataset.w + '%'));
+}
+/* áreas em que as pessoas servem na CNC (campo "Em qual área atua na CNC?") */
+const AREAS_PADRAO = ['Louvor', 'Recepção', 'Interseção', 'Ofertório', 'Intercessão', 'Mídia', 'Som', 'Infantil', 'Jovens', 'Diaconato', 'Dança', 'Limpeza', 'Cozinha'];
+const separarAreas = t => String(t || '').split(/\s*(?:[,;\/+]|\se\s)\s*/i).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+function contarAreas() {
+  const mapa = new Map();
+  for (const r of registros.filter(estaServindo)) {
+    const areas = separarAreas(r.servindoQual);
+    for (const a of areas.length ? areas : ['Área não informada']) {
+      const k = semAcento(a); const item = mapa.get(k) || {nome: a.charAt(0).toUpperCase() + a.slice(1), n: 0, semArea: !areas.length};
+      item.n++; mapa.set(k, item);
+    }
+  }
+  return [...mapa.values()].sort((a, b) => a.semArea - b.semArea || b.n - a.n || a.nome.localeCompare(b.nome));
+}
+function desenharAreas() {
+  const servem = registros.filter(estaServindo), membros = registros.filter(ehMembro).length;
+  const areas = contarAreas(), maior = Math.max(1, ...areas.map(a => a.n));
+  $('#areas-cnc').innerHTML = [...new Set([...AREAS_PADRAO, ...areas.filter(a => !a.semArea).map(a => a.nome)])].map(a => `<option value="${esc(a)}">`).join('');
+  $('#m-areas').innerHTML = `<div class="m-cab"><h3>Onde servem na CNC</h3><span>${servem.length ? `${plural(servem.length, '1 pessoa servindo', servem.length + ' pessoas servindo')}${membros ? ` · ${pct(servem.filter(ehMembro).length, membros)}% dos membros` : ''}` : ''}</span></div>
+    ${areas.length ? `<div class="areas-grade">${areas.map(a => `<button type="button" class="area ${a.semArea ? 'sem' : ''}" data-filtro="servindo" title="Ver quem serve na CNC">
+      <span class="area-nome">${esc(a.nome)}</span><strong>${a.n}</strong>
+      <span class="area-barra"><i data-w="${Math.round(a.n / maior * 100)}"></i></span></button>`).join('')}</div>`
+    : `<div class="vazio">Ninguém marcado ainda. Na ficha, em <b>"Já está servindo na CNC?"</b>, marque <b>Sim</b> e escreva a área (ex.: Louvor, Recepção).</div>`}`;
 }
 $('.mosaico').addEventListener('click', e => {
   const b = e.target.closest('[data-filtro]'); if (!b) return;
@@ -295,7 +320,7 @@ function linhaLista(r) {
   const selos = [
     ehMembro(r) ? '<span class="selo membro">Membro</span>' : '<span class="selo nao">Não membro</span>',
     ehBatizado(r) ? '<span class="selo batizado">Batizado</span>' : '',
-    estaServindo(r) ? '<span class="selo servindo">Serve na CNC</span>' : '',
+    estaServindo(r) ? `<span class="selo servindo">Serve na CNC${r.servindoQual ? ' · ' + esc(r.servindoQual) : ''}</span>` : '',
     querServir(r) ? '<span class="selo servir">Quer servir</span>' : ''
   ].join('');
   const det = [r.telefone || 'Sem telefone', idade(r.nascimento)].filter(Boolean).join(' · ');
@@ -553,7 +578,7 @@ form.addEventListener('submit', async e => {
   const dados = Object.fromEntries(new FormData(form));
   dados.nome = (dados.nome || '').trim().replace(/\s+/g, ' ');
   if (!dados.nome) { aviso('Preencha o nome completo.', true); $('#f-nome').focus(); return; }
-  for (const [p, q] of [['serviuMinisterio', 'ministerioAnterior'], ['cargo', 'cargoQual'], ['interesseServir', 'interesseQual']])
+  for (const [p, q] of [['serviuMinisterio', 'ministerioAnterior'], ['servindoCNC', 'servindoQual'], ['cargo', 'cargoQual'], ['interesseServir', 'interesseQual']])
     if (dados[p] !== 'Sim') dados[q] = '';
   const anterior = registros.find(r => r.id === dados.id) || {};
   const reg = {...anterior, ...dados};
@@ -595,7 +620,7 @@ $('#veu-sim').addEventListener('click', async () => {
 /* ---------- exportar ---------- */
 $('#btn-exportar').addEventListener('click', () => {
   const cols = [['nome','Nome completo'],['nascimento','Data de nascimento'],['telefone','Telefone / WhatsApp'],['estadoCivil','Estado civil'],
-    ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],['servindoCNC','Já está servindo na CNC'],
+    ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],['servindoCNC','Já está servindo na CNC'],['servindoQual','Área em que serve na CNC'],
     ['cargo','Cargo eclesiástico'],['cargoQual','Qual cargo'],['interesseServir','Interesse em servir'],['interesseQual','Qual ministério (interesse)'],
     ['situacao','Situação'],['observacoes','Observações'],['criadoEm','Cadastrado em']];
   const cel = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
