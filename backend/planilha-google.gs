@@ -1,6 +1,6 @@
 /**
  * CNC Church | Cadastro de membros
- * Script da planilha Google que guarda as fichas.
+ * Script da planilha Google que guarda as fichas e a agenda.
  * Como instalar: veja o README.md (passo "Ligar a planilha Google").
  */
 
@@ -13,6 +13,11 @@ const CAMPOS = [
   'interesseServir', 'interesseQual', 'situacao', 'observacoes', 'criadoEm', 'atualizadoEm',
   'foto', 'servindoCNC'
 ];
+// Agenda: compromissos da igreja, numa aba separada
+const ABA_AGENDA = 'Agenda';
+const CAMPOS_AGENDA = [
+  'id', 'titulo', 'data', 'inicio', 'fim', 'local', 'tipo', 'ministerio', 'descricao', 'escala', 'cancelado', 'criadoEm', 'atualizadoEm'
+];
 
 function doPost(e) {
   let resposta;
@@ -21,11 +26,18 @@ function doPost(e) {
     if (pedido.usuario !== USUARIO || pedido.senha !== SENHA) {
       resposta = { ok: false, erro: 'Usuário ou senha incorretos.' };
     } else if (pedido.acao === 'listar') {
-      resposta = { ok: true, registros: listar_() };
+      resposta = { ok: true, registros: listar_(aba_(), CAMPOS) };
     } else if (pedido.acao === 'salvar') {
-      resposta = { ok: true, registro: salvar_(pedido.registro) };
+      resposta = { ok: true, registro: salvar_(aba_(), CAMPOS, pedido.registro) };
     } else if (pedido.acao === 'excluir') {
-      excluir_(pedido.id);
+      excluir_(aba_(), pedido.id);
+      resposta = { ok: true };
+    } else if (pedido.acao === 'agendaListar') {
+      resposta = { ok: true, compromissos: listar_(abaAgenda_(), CAMPOS_AGENDA) };
+    } else if (pedido.acao === 'agendaSalvar') {
+      resposta = { ok: true, compromisso: salvar_(abaAgenda_(), CAMPOS_AGENDA, pedido.compromisso) };
+    } else if (pedido.acao === 'agendaExcluir') {
+      excluir_(abaAgenda_(), pedido.id);
       resposta = { ok: true };
     } else if (pedido.acao === 'entrar') {
       resposta = { ok: true };
@@ -39,24 +51,26 @@ function doPost(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function aba_() {
+function abaCom_(nome, campos) {
   const planilha = SpreadsheetApp.getActiveSpreadsheet();
-  let aba = planilha.getSheetByName(ABA);
+  let aba = planilha.getSheetByName(nome);
   if (!aba) {
-    aba = planilha.insertSheet(ABA);
-    aba.appendRow(CAMPOS);
+    aba = planilha.insertSheet(nome);
+    aba.appendRow(campos);
     aba.setFrozenRows(1);
   }
-  // Planilhas antigas: acrescenta no cabeçalho as colunas novas (ex.: foto)
-  const cab = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
-  CAMPOS.forEach((c, i) => {
+  // Planilhas antigas: acrescenta no cabeçalho as colunas novas (ex.: foto, servindoCNC)
+  const cab = aba.getRange(1, 1, 1, Math.max(aba.getLastColumn(), 1)).getValues()[0];
+  campos.forEach((c, i) => {
     if (cab[i] !== c) aba.getRange(1, i + 1).setValue(c);
   });
   return aba;
 }
+function aba_() { return abaCom_(ABA, CAMPOS); }
+function abaAgenda_() { return abaCom_(ABA_AGENDA, CAMPOS_AGENDA); }
 
-function listar_() {
-  const valores = aba_().getDataRange().getDisplayValues();
+function listar_(aba, campos) {
+  const valores = aba.getDataRange().getDisplayValues();
   const cab = valores.shift();
   return valores.filter(l => l[0]).map(l => {
     const r = {};
@@ -65,26 +79,25 @@ function listar_() {
   });
 }
 
-function salvar_(registro) {
+function salvar_(aba, campos, registro) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const aba = aba_();
     const agora = new Date().toISOString();
     if (!registro.id) {
       registro.id = Utilities.getUuid();
       registro.criadoEm = agora;
     }
     registro.atualizadoEm = agora;
-    const linha = CAMPOS.map(c => registro[c] == null ? '' : String(registro[c]));
+    const linha = campos.map(c => registro[c] == null ? '' : String(registro[c]));
     const ids = aba.getRange(1, 1, aba.getLastRow(), 1).getValues().map(l => l[0]);
     const pos = ids.indexOf(registro.id);
-    // Grava como texto para a planilha não converter datas e telefones
+    // Grava como texto para a planilha não converter datas, horários e telefones
     if (pos > 0) {
-      aba.getRange(pos + 1, 1, 1, CAMPOS.length).setNumberFormat('@').setValues([linha]);
+      aba.getRange(pos + 1, 1, 1, campos.length).setNumberFormat('@').setValues([linha]);
     } else {
       aba.appendRow(linha);
-      aba.getRange(aba.getLastRow(), 1, 1, CAMPOS.length).setNumberFormat('@').setValues([linha]);
+      aba.getRange(aba.getLastRow(), 1, 1, campos.length).setNumberFormat('@').setValues([linha]);
     }
     return registro;
   } finally {
@@ -92,8 +105,7 @@ function salvar_(registro) {
   }
 }
 
-function excluir_(id) {
-  const aba = aba_();
+function excluir_(aba, id) {
   const ids = aba.getRange(1, 1, aba.getLastRow(), 1).getValues().map(l => l[0]);
   const pos = ids.indexOf(id);
   if (pos > 0) aba.deleteRow(pos + 1);

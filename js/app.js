@@ -61,8 +61,10 @@ async function chamar(acao, extra = {}) {
   return j;
 }
 async function carregar() {
+  const ag = carregarAgenda();
   if (NUVEM) registros = (await chamar('listar')).registros;
   else { try { registros = JSON.parse(localStorage.getItem(CHAVE_DADOS)) || []; } catch { registros = []; } }
+  await ag;
 }
 const gravarLocal = () => localStorage.setItem(CHAVE_DADOS, JSON.stringify(registros));
 async function salvar(reg) {
@@ -151,6 +153,7 @@ function irPara(vista, rolar = true) {
   document.body.dataset.vista = vista;
   if (vista === 'ficha' && !$('#form-ficha').id.value) novaFicha();
   if (vista === 'lista') desenharLista();
+  if (vista === 'agenda') desenharAgenda();
   if (rolar) window.scrollTo({top: 0, behavior: 'smooth'});
   sessionStorage.setItem(CHAVE_VISTA, JSON.stringify({vista, id: vista === 'ficha' ? $('#form-ficha').id.value : ''}));
 }
@@ -439,7 +442,7 @@ async function enviarParabens(r) {
   aviso(copiou ? 'Foto copiada! Na conversa do WhatsApp, cole com Ctrl+V e envie junto com a mensagem.'
                : 'A foto foi baixada. Anexe ela na conversa do WhatsApp e envie junto com a mensagem.');
 }
-function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); desenharAniversariantes(); desenharUltimos(); desenharBuscaRapida(); desenharLista(); }
+function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); desenharAniversariantes(); desenharUltimos(); desenharBuscaRapida(); desenharLista(); desenharAgenda(); desenharProximos(); }
 
 /* ---------- ficha ---------- */
 const form = $('#form-ficha');
@@ -601,6 +604,329 @@ $('#btn-exportar').addEventListener('click', () => {
   a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
   a.download = 'cnc-church-membros-' + new Date().toISOString().slice(0, 10) + '.csv';
   a.click(); URL.revokeObjectURL(a.href);
+});
+
+/* =================== AGENDA =================== */
+const CHAVE_AGENDA = 'cnc-agenda-v1';
+const FUNCOES = ['Recepção', 'Interseção', 'Ofertório'];   // colunas da escala
+const TIPOS = ['Culto', 'Evento', 'Reunião', 'Ensaio', 'Conferência', 'Outro'];
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+let agenda = [], agendaOk = true, agendaErro = '';
+const hojeAg = new Date();
+let agAno = hojeAg.getFullYear(), agMes = hojeAg.getMonth(), agDia = '', agTipo = 'todos', agAba = 'lista';
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dataDe = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+const semestreDe = mes => mes < 6 ? 1 : 2;
+const mesesDoSemestre = () => semestreDe(agMes) === 1 ? [0, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11];
+const lerEscala = c => { try { const e = JSON.parse(c.escala || '{}'); return e && typeof e === 'object' ? e : {}; } catch { return {}; } };
+const cancelado = c => c.cancelado === 'Sim';
+const horario = c => c.inicio ? (c.fim ? `${c.inicio} às ${c.fim}` : `às ${c.inicio}`) : '';
+const dataLonga = d => `${['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`;
+const ordemAg = (a, b) => (a.data + (a.inicio || '99')).localeCompare(b.data + (b.inicio || '99'));
+
+async function carregarAgenda() {
+  if (!NUVEM) { try { agenda = JSON.parse(localStorage.getItem(CHAVE_AGENDA)) || []; } catch { agenda = []; } agendaOk = true; return; }
+  try { agenda = (await chamar('agendaListar')).compromissos || []; agendaOk = true; }
+  catch (err) { agenda = []; agendaOk = false; agendaErro = err.message; }
+}
+async function salvarCompromisso(c) {
+  if (NUVEM) {
+    const salvo = (await chamar('agendaSalvar', {compromisso: c})).compromisso;
+    const i = agenda.findIndex(x => x.id === salvo.id); i >= 0 ? agenda[i] = salvo : agenda.push(salvo);
+    return salvo;
+  }
+  const agora = new Date().toISOString();
+  if (!c.id) { c.id = 'c' + Date.now() + Math.random().toString(16).slice(2, 6); c.criadoEm = agora; }
+  c.atualizadoEm = agora;
+  const i = agenda.findIndex(x => x.id === c.id); i >= 0 ? agenda[i] = c : agenda.push(c);
+  localStorage.setItem(CHAVE_AGENDA, JSON.stringify(agenda));
+  return c;
+}
+async function excluirCompromisso(id) {
+  if (NUVEM) await chamar('agendaExcluir', {id});
+  agenda = agenda.filter(c => c.id !== id);
+  if (!NUVEM) localStorage.setItem(CHAVE_AGENDA, JSON.stringify(agenda));
+}
+
+// aniversários dos membros que caem num mês
+function aniversariosDoMes(ano, mes) {
+  return registros.map(r => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.nascimento || '');
+    if (!m || +m[2] - 1 !== mes) return null;
+    let dia = +m[3]; const ultimo = new Date(ano, mes + 1, 0).getDate(); if (dia > ultimo) dia = ultimo; // 29/02
+    return {aniversario: true, id: 'niver-' + r.id, membro: r, data: iso(new Date(ano, mes, dia)), titulo: 'Aniversário de ' + (r.nome || '').trim(), anos: ano - +m[1]};
+  }).filter(Boolean);
+}
+function itensDoMes(ano, mes) {
+  const pref = `${ano}-${String(mes + 1).padStart(2, '0')}-`;
+  return [...agenda.filter(c => (c.data || '').startsWith(pref)), ...aniversariosDoMes(ano, mes)].sort(ordemAg);
+}
+const passaTipo = it => agTipo === 'todos' || (agTipo === 'aniversarios' ? it.aniversario : !it.aniversario && (it.tipo || 'Outro') === agTipo);
+
+const classeTipo = t => 'tp-' + semAcento(t || 'Outro').replace(/\s+/g, '');
+function itemAgenda(it) {
+  const d = dataDe(it.data), passado = it.data < iso(new Date());
+  const dia = `<span class="ag-dia"><b>${d.getDate()}</b><small>${SEMANA[d.getDay()]}</small></span>`;
+  if (it.aniversario) {
+    return `<div class="ag-item niver ${passado ? 'passado' : ''}"><button type="button" class="ag-abrir" data-ag-membro="${esc(it.membro.id)}">${dia}
+      <span class="ag-info"><span class="ag-tit">${esc(it.titulo)}</span><span class="ag-det">${it.anos > 0 && it.anos < 130 ? `Faz ${it.anos} anos` : 'Aniversário'}</span>
+      <span class="ag-etq"><span class="selo tp-aniversario">${ICONE_BOLO} Aniversário</span></span></span></button></div>`;
+  }
+  const esc_ = lerEscala(it);
+  const nomes = FUNCOES.filter(f => esc_[f]).map(f => `${f}: <b>${esc(esc_[f])}</b>`).join(' · ');
+  return `<div class="ag-item ${passado ? 'passado' : ''} ${cancelado(it) ? 'cancelado' : ''}"><button type="button" class="ag-abrir" data-ag="${esc(it.id)}">${dia}
+    <span class="ag-info"><span class="ag-tit">${esc(it.titulo)}</span>
+      <span class="ag-det">${esc([horario(it), it.local].filter(Boolean).join(' · ') || 'Horário a definir')}</span>
+      ${cancelado(it) ? '<span class="ag-escala-linha"><b>Não haverá culto</b></span>' : nomes ? `<span class="ag-escala-linha">${nomes}</span>` : ''}
+      <span class="ag-etq"><span class="selo ${classeTipo(it.tipo)}">${esc(it.tipo || 'Outro')}</span>${it.ministerio ? `<span class="selo servir">${esc(it.ministerio)}</span>` : ''}</span></span></button>
+    <a class="ml-whats" href="https://wa.me/?text=${encodeURIComponent(textoCompromisso(it))}" target="_blank" rel="noopener" title="Compartilhar no WhatsApp" aria-label="Compartilhar ${esc(it.titulo)} no WhatsApp">${ICONE_WHATS}</a></div>`;
+}
+function textoCompromisso(c) {
+  const d = dataDe(c.data), e = lerEscala(c);
+  return [`*${c.titulo}*${cancelado(c) ? ' (NÃO HAVERÁ)' : ''}`, `📅 ${dataLonga(d)}${c.inicio ? ' · ' + horario(c) : ''}`, c.local && `📍 ${c.local}`,
+    c.ministerio && `Ministério: ${c.ministerio}`, c.descricao,
+    !cancelado(c) && FUNCOES.some(f => e[f]) && FUNCOES.filter(f => e[f]).map(f => `${f}: ${e[f]}`).join('\n'), '', 'CNC Church · Conectados no céu'].filter(x => x !== false && x != null && x !== undefined).join('\n');
+}
+
+function desenharAgenda() {
+  const sem = semestreDe(agMes), meses = mesesDoSemestre();
+  $('#ag-semestre').textContent = sem + 'º semestre';
+  $('#ag-ano').textContent = agAno;
+  // resumo do topo
+  const doSem = meses.flatMap(m => agenda.filter(c => (c.data || '').startsWith(`${agAno}-${String(m + 1).padStart(2, '0')}-`)));
+  const prox = agenda.filter(c => c.data >= iso(new Date()) && !cancelado(c)).sort(ordemAg)[0];
+  $('#ag-resumo').innerHTML = !agendaOk ? 'A agenda fica pronta assim que o script da planilha for atualizado.'
+    : `${doSem.length ? `<b>${plural(doSem.length, '1 compromisso', doSem.length + ' compromissos')}</b> neste semestre.` : 'Nenhum compromisso neste semestre ainda.'}`
+      + (prox ? ` Próximo: <b>${esc(prox.titulo)}</b>, ${dataLonga(dataDe(prox.data)).toLowerCase()}${prox.inicio ? ' às ' + esc(prox.inicio) : ''}.` : '');
+  $('#ag-aviso').hidden = agendaOk;
+  $('#ag-aviso').innerHTML = agendaOk ? '' : `<b>A planilha ainda não guarda a agenda.</b> Atualize o script da planilha (veja o README) e recarregue a página. Os aniversários já aparecem normalmente.`;
+  // calendário do mês
+  $('#ag-mes-nome').textContent = `${MESES[agMes]} ${agAno}`;
+  const itensMes = itensDoMes(agAno, agMes);
+  const primeiro = new Date(agAno, agMes, 1).getDay(), ultimo = new Date(agAno, agMes + 1, 0).getDate(), hoje = iso(new Date());
+  let cal = SEMANA.map(s => `<span class="ag-sem">${s[0].toUpperCase()}</span>`).join('') + '<span></span>'.repeat(primeiro);
+  for (let d = 1; d <= ultimo; d++) {
+    const dia = iso(new Date(agAno, agMes, d)), doDia = itensMes.filter(i => i.data === dia);
+    const marcas = [doDia.some(i => !i.aniversario) && '<i class="m-ev"></i>', doDia.some(i => i.aniversario) && '<i class="m-ni"></i>'].filter(Boolean).join('');
+    cal += `<button type="button" class="ag-d ${dia === hoje ? 'hoje' : ''} ${dia === agDia ? 'sel' : ''} ${doDia.length ? 'tem' : ''}" data-ag-dia="${dia}" aria-label="${d} de ${MESES[agMes]}${doDia.length ? ', ' + doDia.length + ' na agenda' : ''}">${d}<span>${marcas}</span></button>`;
+  }
+  $('#ag-cal').innerHTML = cal;
+  // filtros por tipo (contam o semestre)
+  const itensSem = meses.flatMap(m => itensDoMes(agAno, m));
+  $('#ag-tipos').innerHTML = [['todos', 'Todos', itensSem.length], ...TIPOS.map(t => [t, t, itensSem.filter(i => !i.aniversario && (i.tipo || 'Outro') === t).length]),
+    ['aniversarios', 'Aniversários', itensSem.filter(i => i.aniversario).length]]
+    .map(([v, n, q]) => `<button type="button" data-ag-tipo="${v}" class="${agTipo === v ? 'ativo' : ''}">${n} <b>${q}</b></button>`).join('');
+  // lista
+  let itens = agDia ? itensDoMes(agAno, +agDia.slice(5, 7) - 1).filter(i => i.data === agDia) : itensSem;
+  itens = itens.filter(passaTipo);
+  $('#ag-limpar-dia').hidden = !agDia;
+  $('#ag-contagem').textContent = agDia ? `${dataLonga(dataDe(agDia))}: ${plural(itens.length, '1 item', itens.length + ' itens')}` : `${plural(itens.length, '1 item', itens.length + ' itens')} no semestre`;
+  if (!itens.length) {
+    $('#ag-lista').innerHTML = `<div class="vazio">${agDia ? 'Nada marcado neste dia.' : 'Nada marcado neste semestre.'}${agendaOk ? ` <a href="#" data-ag-novo="${agDia}" style="color:var(--azul);font-weight:800">Novo compromisso${agDia ? ' neste dia' : ''}</a>` : ''}</div>`;
+  } else {
+    let html = '', mesAtual = -1;
+    for (const it of itens) {
+      const m = +it.data.slice(5, 7) - 1;
+      if (m !== mesAtual && !agDia) { html += `<h4 class="ag-mes-tit">${MESES[m]}</h4>`; mesAtual = m; }
+      html += itemAgenda(it);
+    }
+    $('#ag-lista').innerHTML = html;
+  }
+  desenharEscala();
+  $$('[data-ag-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.agAba === agAba));
+  $('#ag-painel-lista').hidden = agAba !== 'lista'; $('#ag-painel-escala').hidden = agAba !== 'escala';
+}
+
+/* ---------- escala do mês ---------- */
+const cultosDoMes = () => itensDoMes(agAno, agMes).filter(c => !c.aniversario && (c.tipo === 'Culto' || cancelado(c) || Object.values(lerEscala(c)).some(Boolean)));
+const rotuloDia = c => { const d = dataDe(c.data); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} - ${SEMANA[d.getDay()].toUpperCase()}`; };
+function desenharEscala() {
+  const cultos = cultosDoMes();
+  $('#ag-escala-tit').textContent = `Escala de ${MESES[agMes].toLowerCase()} de ${agAno}`;
+  $('#ag-escala').innerHTML = cultos.length ? `<table class="escala"><thead><tr><th>${MESES[agMes].slice(0, 3).toUpperCase()}</th>${FUNCOES.map(f => `<th>${f.toUpperCase()}</th>`).join('')}</tr></thead><tbody>
+    ${cultos.map(c => { const e = lerEscala(c); return `<tr data-ag="${esc(c.id)}" title="${esc(c.titulo)}${c.inicio ? ' · ' + esc(c.inicio) : ''}"><th>${rotuloDia(c)}</th>${cancelado(c)
+      ? `<td colspan="${FUNCOES.length}" class="cancel">NÃO HAVERÁ CULTO</td>` : FUNCOES.map(f => `<td class="${e[f] ? '' : 'vago'}">${e[f] ? esc(e[f].toUpperCase()) : '—'}</td>`).join('')}</tr>`; }).join('')}
+    </tbody></table>` : `<div class="vazio">Nenhum culto marcado em ${MESES[agMes].toLowerCase()}.${agendaOk ? ' <a href="#" data-ag-novo-culto="1" style="color:var(--azul);font-weight:800">Adicionar culto</a>' : ''}</div>`;
+  $$('.ag-escala-botoes button').forEach(b => b.disabled = !cultos.length);
+}
+// desenha a escala numa imagem (no estilo da escala que a igreja já usa)
+async function imagemEscala() {
+  const cultos = cultosDoMes();
+  try { await document.fonts.load('900 30px Montserrat'); await document.fonts.load('800 22px Montserrat'); } catch {}
+  const L = 1200, pad = 50, col0 = 230, linha = 66, folga = 18, topo = 250;
+  const altura = topo + linha + folga + cultos.length * (linha + folga) + 90;
+  const cv = document.createElement('canvas'); cv.width = L; cv.height = altura;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, L, altura);
+  // logo e título
+  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo-cnc.png'; });
+  if (logo) { const h = 110, w = logo.naturalWidth / logo.naturalHeight * h; g.drawImage(logo, (L - w) / 2, 30, w, h); }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#0E1F4D'; g.font = '900 40px Montserrat, sans-serif';
+  g.fillText(`ESCALA DE ${MESES[agMes].toUpperCase()} ${agAno}`, L / 2, 185);
+  g.fillStyle = '#1D4EBA'; g.font = '700 20px Montserrat, sans-serif'; g.fillText('Conectados no céu', L / 2, 222);
+  const larg = (L - pad * 2 - col0) / FUNCOES.length;
+  // diminui a letra até caber; se ainda não couber, quebra em duas linhas
+  const texto = (t, x, y, w, peso = 800, tam = 24) => {
+    const fonte = s => g.font = `${peso} ${s}px Montserrat, sans-serif`;
+    let s = tam; fonte(s);
+    while (g.measureText(t).width > w - 16 && s > 17) fonte(--s);
+    if (g.measureText(t).width <= w - 16) { g.fillText(t, x, y); return; }
+    const p = t.split(' '); let corte = 1, melhor = Infinity;
+    for (let i = 1; i < p.length; i++) { const m = Math.max(g.measureText(p.slice(0, i).join(' ')).width, g.measureText(p.slice(i).join(' ')).width); if (m < melhor) { melhor = m; corte = i; } }
+    const l1 = p.slice(0, corte).join(' '), l2 = p.slice(corte).join(' ');
+    s = Math.min(s, 19); fonte(s);
+    while (Math.max(g.measureText(l1).width, g.measureText(l2).width) > w - 16 && s > 11) fonte(--s);
+    g.fillText(l1, x, y - s * .6); g.fillText(l2, x, y + s * .6);
+  };
+  const caixa = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
+  let y = topo;
+  caixa(pad, y, L - pad * 2, linha, '#0E4C8F'); g.fillStyle = '#fff';
+  texto(MESES[agMes].slice(0, 3).toUpperCase(), pad + col0 / 2, y + linha / 2, col0, 900, 26);
+  FUNCOES.forEach((f, i) => texto(f.toUpperCase(), pad + col0 + larg * i + larg / 2, y + linha / 2, larg, 900, 26));
+  y += linha + folga;
+  for (const c of cultos) {
+    const e = lerEscala(c);
+    caixa(pad, y, col0, linha, '#0E4C8F'); g.fillStyle = '#fff'; texto(rotuloDia(c), pad + col0 / 2, y + linha / 2, col0, 800, 24);
+    if (cancelado(c)) {
+      caixa(pad + col0 + 3, y, larg * FUNCOES.length - 3, linha, '#6FA8DC'); g.fillStyle = '#fff';
+      texto('NÃO HAVERÁ CULTO', pad + col0 + larg * FUNCOES.length / 2, y + linha / 2, larg * FUNCOES.length, 800, 24);
+    } else FUNCOES.forEach((f, i) => {
+      const x = pad + col0 + larg * i;
+      caixa(x + 3, y, larg - 3, linha, '#6FA8DC'); g.fillStyle = '#fff';
+      texto((e[f] || '—').toUpperCase(), x + larg / 2, y + linha / 2, larg, 800, 24);
+    });
+    y += linha + folga;
+  }
+  g.fillStyle = '#55627E'; g.font = '600 18px Montserrat, sans-serif'; g.fillText('CNC Church', L / 2, altura - 40);
+  return new Promise(ok => cv.toBlob(b => ok(b), 'image/png'));
+}
+const nomeArquivoEscala = () => `escala-${semAcento(MESES[agMes])}-${agAno}.png`;
+function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+$('#ag-escala-img').addEventListener('click', async () => { baixar(await imagemEscala(), nomeArquivoEscala()); aviso('Imagem da escala baixada.'); });
+$('#ag-escala-whats').addEventListener('click', async () => {
+  const blob = await imagemEscala(); const arq = new File([blob], nomeArquivoEscala(), {type: 'image/png'});
+  const texto = `Escala de ${MESES[agMes].toLowerCase()} de ${agAno} · CNC Church`;
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [arq]})) {
+    try { await navigator.share({files: [arq], text: texto}); } catch (err) { if (err.name !== 'AbortError') aviso('Não consegui compartilhar: ' + err.message, true); }
+    return;
+  }
+  let copiou = false;
+  try { await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); copiou = true; } catch {}
+  if (!copiou) baixar(blob, arq.name);
+  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+  aviso(copiou ? 'Imagem copiada! Escolha a conversa no WhatsApp e cole com Ctrl+V.' : 'A imagem foi baixada. Anexe ela na conversa do WhatsApp.');
+});
+$('#ag-escala-pdf').addEventListener('click', async () => {
+  const url = URL.createObjectURL(await imagemEscala());
+  $('#impressao').innerHTML = `<img src="${url}" alt="Escala">`;
+  await new Promise(ok => { const i = $('#impressao img'); i.complete ? ok() : i.onload = ok; });
+  document.title = `Escala ${MESES[agMes]} ${agAno} - CNC Church`;
+  window.print();
+  document.title = 'CNC Church | Cadastro de Membros';
+});
+
+/* ---------- formulário do compromisso ---------- */
+const agForm = $('#ag-form');
+$('#ag-escala-campos').innerHTML = FUNCOES.map((f, i) => `<div class="fc-campo"><label for="ag-f${i}">${f}</label>
+  <input type="text" id="ag-f${i}" data-funcao="${f}" list="ag-nomes" autocomplete="off" placeholder="Nome"></div>`).join('');
+function atualizarCancelado() {
+  const c = $('#ag-cancelado').checked;
+  $$('#ag-escala-campos input').forEach(i => i.disabled = c);
+}
+$('#ag-cancelado').addEventListener('change', atualizarCancelado);
+function abrirCompromisso(c = {}) {
+  if (!agendaOk) { aviso('Para guardar compromissos, atualize o script da planilha (veja o README).', true); return; }
+  agForm.reset();
+  for (const el of agForm.elements) if (el.name && el.type !== 'checkbox') el.value = c[el.name] ?? '';
+  if (!c.tipo) $('#ag-tipo').value = c.tipoPadrao || 'Culto';
+  $('#ag-cancelado').checked = cancelado(c);
+  const e = lerEscala(c);
+  $$('#ag-escala-campos input').forEach(i => i.value = e[i.dataset.funcao] || '');
+  atualizarCancelado();
+  $('#ag-nomes').innerHTML = ordenados().map(r => `<option value="${esc(r.nome)}">`).join('');
+  $('#ag-form-tit').textContent = c.id ? 'Editar compromisso' : 'Novo compromisso';
+  $('#ag-excluir').style.display = c.id ? '' : 'none';
+  $('#ag-compartilhar').style.display = c.id ? '' : 'none';
+  if (c.id) $('#ag-compartilhar').href = 'https://wa.me/?text=' + encodeURIComponent(textoCompromisso(c));
+  $('#ag-confirmar').hidden = true;
+  $('#ag-veu').classList.add('ver');
+  setTimeout(() => $('#ag-titulo').focus(), 50);
+}
+const fecharCompromisso = () => $('#ag-veu').classList.remove('ver');
+$('#ag-fechar').addEventListener('click', fecharCompromisso);
+$('#ag-cancelar').addEventListener('click', fecharCompromisso);
+$('#ag-veu').addEventListener('click', e => { if (e.target.id === 'ag-veu') fecharCompromisso(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ag-veu').classList.contains('ver')) fecharCompromisso(); });
+agForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(agForm));
+  d.titulo = (d.titulo || '').trim().replace(/\s+/g, ' ');
+  if (!d.titulo) { aviso('Preencha o título do compromisso.', true); $('#ag-titulo').focus(); return; }
+  if (!dataDe(d.data)) { aviso('Escolha a data do compromisso.', true); $('#ag-data').focus(); return; }
+  if (d.inicio && d.fim && d.fim < d.inicio) { aviso('O término precisa ser depois do início.', true); $('#ag-fim').focus(); return; }
+  d.cancelado = $('#ag-cancelado').checked ? 'Sim' : '';
+  const esc_ = {}; $$('#ag-escala-campos input').forEach(i => { const v = i.value.trim().replace(/\s+/g, ' '); if (v) esc_[i.dataset.funcao] = v; });
+  d.escala = Object.keys(esc_).length ? JSON.stringify(esc_) : '';
+  const anterior = agenda.find(c => c.id === d.id) || {};
+  const c = {...anterior, ...d}; if (!c.id) delete c.id;
+  const btn = $('#ag-salvar'); carregando(btn, true);
+  try {
+    const salvo = await salvarCompromisso(c);
+    fecharCompromisso(); aviso(d.id ? 'Compromisso atualizado!' : 'Compromisso salvo na agenda!');
+    const dt = dataDe(salvo.data); agAno = dt.getFullYear(); agMes = dt.getMonth();
+    desenharAgenda(); desenharProximos();
+  } catch (err) { aviso('Não foi possível salvar: ' + err.message, true); }
+  finally { carregando(btn, false); }
+});
+$('#ag-excluir').addEventListener('click', () => { $('#ag-confirmar').hidden = false; });
+$('#ag-excluir-nao').addEventListener('click', () => { $('#ag-confirmar').hidden = true; });
+$('#ag-excluir-sim').addEventListener('click', async () => {
+  const btn = $('#ag-excluir-sim'); carregando(btn, true);
+  try { await excluirCompromisso(agForm.id.value); fecharCompromisso(); aviso('Compromisso excluído.'); desenharAgenda(); desenharProximos(); }
+  catch (err) { aviso('Não foi possível excluir: ' + err.message, true); }
+  finally { carregando(btn, false); }
+});
+
+/* ---------- navegação da agenda ---------- */
+function mudarMes(delta) { const d = new Date(agAno, agMes + delta, 1); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = ''; desenharAgenda(); }
+$('#ag-mes-ant').addEventListener('click', () => mudarMes(-1));
+$('#ag-mes-prox').addEventListener('click', () => mudarMes(1));
+$('#ag-sem-ant').addEventListener('click', () => { const ini = mesesDoSemestre()[0]; const d = new Date(agAno, ini - 6, 1); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = ''; desenharAgenda(); });
+$('#ag-sem-prox').addEventListener('click', () => { const ini = mesesDoSemestre()[0]; const d = new Date(agAno, ini + 6, 1); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = ''; desenharAgenda(); });
+$('#ag-limpar-dia').addEventListener('click', () => { agDia = ''; desenharAgenda(); });
+$('#ag-novo').addEventListener('click', () => abrirCompromisso({data: agDia || ''}));
+$('#ag-escala-novo').addEventListener('click', () => abrirCompromisso({tipoPadrao: 'Culto', titulo: 'Culto'}));
+$('#vista-agenda').addEventListener('click', e => {
+  const t = e.target;
+  const aba = t.closest('[data-ag-aba]'); if (aba) { agAba = aba.dataset.agAba; desenharAgenda(); return; }
+  const dia = t.closest('[data-ag-dia]'); if (dia) { agDia = agDia === dia.dataset.agDia ? '' : dia.dataset.agDia; agAba = 'lista'; desenharAgenda(); return; }
+  const tipo = t.closest('[data-ag-tipo]'); if (tipo) { agTipo = tipo.dataset.agTipo; desenharAgenda(); return; }
+  const novo = t.closest('[data-ag-novo]'); if (novo) { e.preventDefault(); abrirCompromisso({data: novo.dataset.agNovo}); return; }
+  const novoCulto = t.closest('[data-ag-novo-culto]'); if (novoCulto) { e.preventDefault(); abrirCompromisso({tipoPadrao: 'Culto', titulo: 'Culto'}); return; }
+  const membro = t.closest('[data-ag-membro]'); if (membro) { abrirFicha(membro.dataset.agMembro); return; }
+  const it = t.closest('[data-ag]'); if (it) { const c = agenda.find(x => x.id === it.dataset.ag); if (c) abrirCompromisso(c); }
+});
+
+/* ---------- Início: próximos compromissos ---------- */
+function desenharProximos() {
+  const alvo = $('#m-agenda-lista'); if (!alvo) return;
+  if (!agendaOk) { alvo.innerHTML = '<div class="vazio">A agenda aparece aqui depois de atualizar o script da planilha.</div>'; return; }
+  const prox = agenda.filter(c => c.data >= iso(new Date())).sort(ordemAg).slice(0, 3);
+  alvo.innerHTML = prox.length ? prox.map(c => { const d = dataDe(c.data); return `<button type="button" class="prox-item ${cancelado(c) ? 'cancelado' : ''}" data-prox="${esc(c.id)}">
+      <span class="ag-dia"><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3).toLowerCase()}</small></span>
+      <span class="ag-info"><span class="ag-tit">${esc(c.titulo)}</span><span class="ag-det">${cancelado(c) ? 'Não haverá' : esc([dataLonga(d).split(',')[0] + (c.inicio ? ' às ' + c.inicio : ''), c.local].filter(Boolean).join(' · '))}</span></span>
+      <span class="selo ${classeTipo(c.tipo)}">${esc(c.tipo || 'Outro')}</span></button>`; }).join('')
+    : '<div class="vazio">Nenhum compromisso marcado. <a href="#" data-prox-novo="1" style="color:var(--azul);font-weight:800">Novo compromisso</a></div>';
+}
+$('#m-agenda-lista').addEventListener('click', e => {
+  const n = e.target.closest('[data-prox-novo]'); if (n) { e.preventDefault(); irPara('agenda'); abrirCompromisso({}); return; }
+  const b = e.target.closest('[data-prox]'); if (!b) return;
+  const c = agenda.find(x => x.id === b.dataset.prox); if (!c) return;
+  const d = dataDe(c.data); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = '';
+  irPara('agenda'); abrirCompromisso(c);
 });
 
 /* ---------- início ---------- */

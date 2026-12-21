@@ -97,6 +97,10 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
         <button class="cartao m-num" data-filtro="batizados" id="m-batizados"></button>
         <button class="cartao m-num" data-filtro="servindo" id="m-servindo"></button>
         <button class="cartao m-num" data-filtro="servir" id="m-servir"></button>
+        <div class="cartao m-agenda">
+          <div class="m-cab"><h3>Próximos compromissos</h3><button class="link-ver" data-ir="agenda">Ver agenda</button></div>
+          <div id="m-agenda-lista"></div>
+        </div>
         <div class="cartao m-ultimos">
           <div class="m-cab"><h3>Últimos cadastros</h3><button class="link-ver" data-filtro="todos">Ver todos</button></div>
           <div class="ultimos-grade" id="ultimos"></div>
@@ -260,46 +264,108 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       </div>
     </div>
 
-    <!-- ---------- AGENDA (em construção) ---------- -->
+    <!-- ---------- AGENDA ---------- -->
     <div class="vista" id="vista-agenda">
-      <div class="cartao obras">
-        <svg class="obras-desenho" viewBox="0 0 320 220" aria-hidden="true">
-          <ellipse cx="160" cy="204" rx="130" ry="9" fill="#DCE5F5"/>
-          <!-- guindaste -->
-          <path d="M252 200V28M252 28H118M252 52l-26-24M240 28v172" stroke="#0E1F4D" stroke-width="5" stroke-linecap="round" fill="none"/>
-          <path d="M240 40l12 12M240 64l12 12M240 88l12 12M240 112l12 12M240 136l12 12M240 160l12 12" stroke="#0E1F4D" stroke-width="3"/>
-          <rect x="246" y="190" width="30" height="12" rx="3" fill="#0E1F4D"/>
-          <g class="obras-gancho">
-            <path d="M140 28v10" stroke="#55627E" stroke-width="2.5"/>
-            <path d="M140 38l-16 10M140 38l16 10" stroke="#55627E" stroke-width="2"/>
-            <rect x="114" y="47" width="52" height="28" rx="6" fill="#2B6FE0"/>
-            <text x="140" y="66" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="900" font-size="13" fill="#fff">2027</text>
-          </g>
-          <!-- calendário -->
-          <rect x="46" y="96" width="130" height="104" rx="12" fill="#fff" stroke="#1D4EBA" stroke-width="4"/>
-          <path d="M46 108a12 12 0 0112-12h106a12 12 0 0112 12v14H46z" fill="#1D4EBA"/>
-          <path d="M76 86v20M146 86v20" stroke="#0E1F4D" stroke-width="6" stroke-linecap="round"/>
-          <g fill="#C9D5EA">
-            <rect x="60" y="134" width="18" height="12" rx="3"/><rect x="86" y="134" width="18" height="12" rx="3"/><rect x="112" y="134" width="18" height="12" rx="3" fill="#2B6FE0"/><rect x="138" y="134" width="18" height="12" rx="3"/>
-            <rect x="60" y="154" width="18" height="12" rx="3"/><rect x="86" y="154" width="18" height="12" rx="3"/><rect x="112" y="154" width="18" height="12" rx="3"/><rect x="138" y="154" width="18" height="12" rx="3"/>
-            <rect x="60" y="174" width="18" height="12" rx="3"/><rect x="86" y="174" width="18" height="12" rx="3"/>
-          </g>
-          <!-- cone e faixa de obra -->
-          <path d="M196 200l12-46h10l12 46z" fill="#F28C28"/>
-          <path d="M202 178h22M199 190h28" stroke="#fff" stroke-width="5"/>
-          <rect x="190" y="196" width="46" height="7" rx="3" fill="#E07415"/>
-          <rect x="20" y="180" width="28" height="22" rx="4" fill="#0E1F4D"/>
-          <path d="M24 185h20M24 191h20M24 197h20" stroke="#F2C230" stroke-width="3"/>
-        </svg>
-        <div class="espacado">Agenda semestral</div>
-        <h2 class="titulo">Em <br>construção</h2>
-        <p>Estamos preparando a <b>agenda de compromissos da CNC Church</b> para o semestre. Em breve, cultos, eventos e encontros vão aparecer aqui.</p>
-        <button class="pilula claro peq" data-ir="inicio">Voltar ao início</button>
+      <section class="painel-topo painel-agenda">
+        <div class="topo-raios"></div><div class="topo-arcos"></div>
+        <div class="topo-dentro">
+          <div class="topo-data">Agenda semestral</div>
+          <div class="ag-topo-linha">
+            <h1 class="topo-saudacao"><span id="ag-semestre"></span> <em id="ag-ano"></em></h1>
+            <div class="ag-sem-nav">
+              <button type="button" id="ag-sem-ant" aria-label="Semestre anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <button type="button" id="ag-sem-prox" aria-label="Próximo semestre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+          </div>
+          <p class="topo-resumo" id="ag-resumo"></p>
+          <button type="button" class="pilula branco" id="ag-novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Novo compromisso</button>
+        </div>
+      </section>
+
+      <div class="ag">
+        <aside class="cartao ag-lado">
+          <div class="ag-cal-cab">
+            <button type="button" id="ag-mes-ant" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <h3 id="ag-mes-nome"></h3>
+            <button type="button" id="ag-mes-prox" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+          <div class="ag-cal" id="ag-cal"></div>
+          <h3 class="ml-tit">Tipo</h3>
+          <div class="filtros ag-tipos" id="ag-tipos"></div>
+        </aside>
+        <div class="cartao ag-lista">
+          <div class="ag-abas" role="tablist">
+            <button type="button" class="ativo" data-ag-aba="lista">Compromissos</button>
+            <button type="button" data-ag-aba="escala">Escala do mês</button>
+          </div>
+          <div class="ag-aviso" id="ag-aviso" hidden></div>
+          <div id="ag-painel-lista">
+            <div class="ag-lista-cab">
+              <p class="contagem" id="ag-contagem"></p>
+              <button type="button" class="link-ver" id="ag-limpar-dia" hidden>Ver o semestre inteiro</button>
+            </div>
+            <div id="ag-lista"></div>
+          </div>
+          <div id="ag-painel-escala" hidden>
+            <div class="ag-lista-cab">
+              <p class="contagem" id="ag-escala-tit"></p>
+              <button type="button" class="link-ver" id="ag-escala-novo">+ Adicionar culto</button>
+            </div>
+            <div class="ag-escala-tabela" id="ag-escala"></div>
+            <div class="ag-escala-botoes">
+              <button type="button" class="pilula peq" id="ag-escala-whats">Enviar imagem no WhatsApp</button>
+              <button type="button" class="pilula claro peq" id="ag-escala-img">Baixar imagem</button>
+              <button type="button" class="pilula claro peq" id="ag-escala-pdf">Gerar PDF</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </main>
 </section>
 
+<div class="veu ag-veu" id="ag-veu">
+  <form class="cartao ag-form" id="ag-form" novalidate>
+    <input type="hidden" name="id"><input type="hidden" name="criadoEm">
+    <div class="ag-form-cab"><h3 id="ag-form-tit">Novo compromisso</h3>
+      <button type="button" class="ag-fechar" id="ag-fechar" aria-label="Fechar">&times;</button></div>
+    <div class="fc-campo"><label for="ag-titulo">Título</label>
+      <input type="text" id="ag-titulo" name="titulo" autocomplete="off" placeholder="Ex.: Culto de Celebração" required></div>
+    <div class="fc-duas">
+      <div class="fc-campo"><label for="ag-data">Data</label><input type="date" id="ag-data" name="data" required></div>
+      <div class="fc-campo"><label for="ag-tipo">Tipo</label>
+        <select id="ag-tipo" name="tipo"><option>Culto</option><option>Evento</option><option>Reunião</option><option>Ensaio</option><option>Conferência</option><option>Outro</option></select></div>
+    </div>
+    <div class="fc-duas">
+      <div class="fc-campo"><label for="ag-inicio">Início</label><input type="time" id="ag-inicio" name="inicio"></div>
+      <div class="fc-campo"><label for="ag-fim">Término</label><input type="time" id="ag-fim" name="fim"></div>
+    </div>
+    <div class="fc-campo"><label for="ag-local">Local</label>
+      <input type="text" id="ag-local" name="local" autocomplete="off" placeholder="Ex.: Templo principal"></div>
+    <div class="fc-campo"><label for="ag-ministerio">Ministério responsável</label>
+      <input type="text" id="ag-ministerio" name="ministerio" autocomplete="off" placeholder="Opcional. Ex.: Louvor, Jovens"></div>
+    <div class="fc-campo"><label for="ag-descricao">Descrição</label>
+      <textarea id="ag-descricao" name="descricao" rows="3" placeholder="Opcional"></textarea></div>
+    <div class="ag-escala-form">
+      <div class="ag-escala-cab"><span class="fc-rot">Escala</span>
+        <label class="ag-cancelado"><input type="checkbox" id="ag-cancelado" name="cancelado" value="Sim"><span>Não haverá culto</span></label></div>
+      <div class="ag-escala-campos" id="ag-escala-campos"></div>
+      <datalist id="ag-nomes"></datalist>
+    </div>
+    <div class="ag-confirmar" id="ag-confirmar" hidden>
+      <span>Excluir este compromisso? Não dá para desfazer.</span>
+      <button type="button" class="pilula claro peq" id="ag-excluir-nao">Cancelar</button>
+      <button type="button" class="pilula peq" style="background:var(--vermelho);box-shadow:none" id="ag-excluir-sim">Sim, excluir</button>
+    </div>
+    <div class="rodape-form">
+      <button type="button" class="pilula perigo peq" id="ag-excluir">Excluir</button>
+      <a class="pilula claro peq ag-compartilhar" id="ag-compartilhar" target="_blank" rel="noopener">WhatsApp</a>
+      <span class="esp"></span>
+      <button type="button" class="pilula claro peq" id="ag-cancelar">Cancelar</button>
+      <button type="submit" class="pilula peq" id="ag-salvar">Salvar</button>
+    </div>
+  </form>
+</div>
 <div class="veu" id="veu">
   <div class="cartao">
     <h3>Excluir ficha?</h3>
@@ -312,6 +378,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 </div>
 <aside class="avisos" id="avisos" aria-label="Aniversários"></aside>
 <div class="toast" id="toast" role="status"></div>
+<div id="impressao" aria-hidden="true"></div>
 
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
