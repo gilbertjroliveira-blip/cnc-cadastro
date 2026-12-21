@@ -90,12 +90,13 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 
       <div class="mosaico">
         <div class="cartao m-membros" id="m-membros"></div>
-        <button class="cartao m-num" data-filtro="batizados" id="m-batizados"></button>
-        <button class="cartao m-num" data-filtro="servir" id="m-servir"></button>
         <div class="cartao m-niver">
           <div class="m-cab"><h3>Aniversariantes</h3><span>Próximos 7 dias</span></div>
           <div id="m-niver-lista"></div>
         </div>
+        <button class="cartao m-num" data-filtro="batizados" id="m-batizados"></button>
+        <button class="cartao m-num" data-filtro="servindo" id="m-servindo"></button>
+        <button class="cartao m-num" data-filtro="servir" id="m-servir"></button>
         <div class="cartao m-ultimos">
           <div class="m-cab"><h3>Últimos cadastros</h3><button class="link-ver" data-filtro="todos">Ver todos</button></div>
           <div class="ultimos-grade" id="ultimos"></div>
@@ -170,6 +171,11 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
                 </div>
                 <div class="qual" data-se="serviuMinisterio"><label for="f-minant">Se sim, qual?</label>
                   <input type="text" id="f-minant" name="ministerioAnterior" placeholder="Ex.: Louvor, Infantil, Recepção"></div></div>
+              <div class="fc-campo"><span class="fc-rot">Já está servindo na CNC?</span>
+                <div class="opcoes">
+                  <label><input type="radio" name="servindoCNC" value="Sim"><span>Sim</span></label>
+                  <label><input type="radio" name="servindoCNC" value="Não"><span>Não</span></label>
+                </div></div>
               <div class="fc-campo"><span class="fc-rot">Possui algum cargo eclesiástico?</span>
                 <div class="opcoes">
                   <label><input type="radio" name="cargo" value="Sim"><span>Sim</span></label>
@@ -234,6 +240,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
             <button data-f="membros">Membros <b data-conta="membros"></b></button>
             <button data-f="nao">Não membros <b data-conta="nao"></b></button>
             <button data-f="batizados">Batizados <b data-conta="batizados"></b></button>
+            <button data-f="servindo">Já servem na CNC <b data-conta="servindo"></b></button>
             <button data-f="servir">Querem servir <b data-conta="servir"></b></button>
           </div>
           <h3 class="ml-tit">Ordenar</h3>

@@ -4,7 +4,7 @@ const SENHA = 'Jesus';
 const CHAVE_DADOS = 'cnc-membros-v1';
 const CHAVE_SESSAO = 'cnc-sessao';
 const CHAVE_VISTA = 'cnc-vista';
-let planilhaSemFoto = false;   // tela aberta, para voltar a ela ao atualizar a página
+let planilhaSemFoto = false, planilhaSemServindo = false;   // tela aberta, para voltar a ela ao atualizar a página
 const NUVEM = !!ENDERECO_PLANILHA;
 
 const $ = s => document.querySelector(s);
@@ -129,11 +129,13 @@ async function abrirApp(btn) {
   $('#tela-app').style.display = 'block';
   $('#modo').className = 'modo' + (NUVEM ? ' nuvem' : '');
   $('#modo').innerHTML = NUVEM ? '<i></i>Dados guardados na planilha da igreja' : '<i></i>Dados guardados somente neste aparelho';
-  // Script da planilha antigo (sem a coluna "foto"): as fotos não ficam guardadas
+  // Script da planilha antigo (sem as colunas "foto" e "servindoCNC"): essas respostas não ficam guardadas
   planilhaSemFoto = NUVEM && registros.length > 0 && !('foto' in registros[0]);
-  if (planilhaSemFoto) {
+  planilhaSemServindo = NUVEM && registros.length > 0 && !('servindoCNC' in registros[0]);
+  if (planilhaSemFoto || planilhaSemServindo) {
     $('#modo').className = 'modo';
-    $('#modo').innerHTML = '<i></i>A planilha ainda não guarda fotos: atualize o script da planilha (veja o README)';
+    $('#modo').innerHTML = '<i></i>Atualize o script da planilha (veja o README): ainda não guarda ' +
+      [planilhaSemFoto && 'as fotos', planilhaSemServindo && 'a resposta "Já está servindo na CNC?"'].filter(Boolean).join(' nem ');
   }
   atualizarTudo();
   const v = btn ? {} : lerVista();
@@ -167,10 +169,12 @@ document.addEventListener('click', e => {
 const ehMembro = r => r.situacao === 'Membro';
 const ehBatizado = r => r.batizado === 'Sim';
 const querServir = r => r.interesseServir === 'Sim';
+const estaServindo = r => r.servindoCNC === 'Sim';
 const icones = {
   membros: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5M9.5 4.5h5"/><path d="M5 21V12l7-5 7 5v9"/><path d="M10 21v-4h4v4"/></svg>',
   nao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M2.5 21c0-4 3.5-6 7.5-6 1.5 0 3 .3 4.2.9M18 15v6M15 18h6"/></svg>',
   batizados: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg>',
+  servindo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V5.5a1.5 1.5 0 013 0V10M10 9.5V4a1.5 1.5 0 013 0v6M13 9.5V5a1.5 1.5 0 013 0v6M16 10a1.5 1.5 0 013 0v4a7 7 0 01-7 7h-1a6 6 0 01-5-3l-2.5-4.5a1.5 1.5 0 012.6-1.5L7 14"/></svg>',
   servir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.5-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.5-7.5 10-7.5 10z"/></svg>'
 };
 const pct = (n, total) => total ? Math.round(n / total * 100) : 0;
@@ -194,6 +198,7 @@ function desenharNumeros() {
       </div>
     </div>`;
   for (const [id, f, rot, n] of [['#m-batizados', 'batizados', 'Batizados', registros.filter(ehBatizado).length],
+                                 ['#m-servindo', 'servindo', 'Já servem na CNC', registros.filter(estaServindo).length],
                                  ['#m-servir', 'servir', 'Querem servir', registros.filter(querServir).length]]) {
     const p = pct(n, total);
     $(id).innerHTML = `<div class="m-cab"><h3>${rot}</h3><span class="icone">${icones[f]}</span></div>
@@ -281,12 +286,13 @@ function linha(r) {
 const fotoValida = f => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f || '');
 const avatarHtml = r => fotoValida(r.foto) ? `<img src="${r.foto}" alt="" loading="lazy">` : esc(iniciais(r.nome));
 const ordenados = () => [...registros].sort((a, b) => semAcento(a.nome).localeCompare(semAcento(b.nome)));
-const FILTROS = {todos: () => true, membros: ehMembro, nao: r => !ehMembro(r), batizados: ehBatizado, servir: querServir};
+const FILTROS = {todos: () => true, membros: ehMembro, nao: r => !ehMembro(r), batizados: ehBatizado, servindo: estaServindo, servir: querServir};
 const recentes = () => [...registros].sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
 function linhaLista(r) {
   const selos = [
     ehMembro(r) ? '<span class="selo membro">Membro</span>' : '<span class="selo nao">Não membro</span>',
     ehBatizado(r) ? '<span class="selo batizado">Batizado</span>' : '',
+    estaServindo(r) ? '<span class="selo servindo">Serve na CNC</span>' : '',
     querServir(r) ? '<span class="selo servir">Quer servir</span>' : ''
   ].join('');
   const det = [r.telefone || 'Sem telefone', idade(r.nascimento)].filter(Boolean).join(' · ');
@@ -553,7 +559,8 @@ form.addEventListener('submit', async e => {
   carregando(btn, true);
   try {
     await salvar(reg);
-    if (reg.foto && planilhaSemFoto) aviso('Ficha salva, mas a foto não ficou guardada: falta atualizar o script da planilha.', true);
+    const perdidos = [reg.foto && planilhaSemFoto && 'a foto', reg.servindoCNC && planilhaSemServindo && 'a resposta "Já está servindo na CNC?"'].filter(Boolean);
+    if (perdidos.length) aviso(`Ficha salva, mas ${perdidos.join(' e ')} ${perdidos.length > 1 ? 'não ficaram guardadas' : 'não ficou guardada'}: falta atualizar o script da planilha.`, true);
     else aviso(dados.id ? 'Cadastro atualizado!' : 'Ficha salva! Seja bem-vindo à família CNC Church.');
     novaFicha(); atualizarTudo(); irPara(dados.id ? 'lista' : 'inicio');
   } catch (err) { aviso('Não foi possível salvar: ' + err.message, true); }
@@ -585,7 +592,7 @@ $('#veu-sim').addEventListener('click', async () => {
 /* ---------- exportar ---------- */
 $('#btn-exportar').addEventListener('click', () => {
   const cols = [['nome','Nome completo'],['nascimento','Data de nascimento'],['telefone','Telefone / WhatsApp'],['estadoCivil','Estado civil'],
-    ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],
+    ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],['servindoCNC','Já está servindo na CNC'],
     ['cargo','Cargo eclesiástico'],['cargoQual','Qual cargo'],['interesseServir','Interesse em servir'],['interesseQual','Qual ministério (interesse)'],
     ['situacao','Situação'],['observacoes','Observações'],['criadoEm','Cadastrado em']];
   const cel = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';

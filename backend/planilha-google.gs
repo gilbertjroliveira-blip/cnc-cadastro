@@ -11,7 +11,7 @@ const CAMPOS = [
   'id', 'nome', 'nascimento', 'telefone', 'estadoCivil', 'igrejaAnterior',
   'batizado', 'serviuMinisterio', 'ministerioAnterior', 'cargo', 'cargoQual',
   'interesseServir', 'interesseQual', 'situacao', 'observacoes', 'criadoEm', 'atualizadoEm',
-  'foto'
+  'foto', 'servindoCNC'
 ];
 
 function doPost(e) {
