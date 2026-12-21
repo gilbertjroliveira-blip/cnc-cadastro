@@ -714,7 +714,10 @@ table.escala tbody tr:hover td.cancel{box-shadow:inset 0 0 0 2px #F0C2C5}
   background:radial-gradient(closest-side,rgba(157,184,238,.22),transparent);animation:respira 9s ease-in-out infinite alternate;will-change:opacity,transform}
 @keyframes respira{from{opacity:.55;transform:scale(.96)}to{opacity:1;transform:scale(1.04)}}
 .painel-topo .topo-dentro,.painel-topo .busca-topo{position:relative;z-index:1}
-/* nuvens só animam com o Início aberto; fora dele, param */
-body:not([data-vista=inicio]) .ceu *{animation-play-state:paused}
+/* nuvens só animam na tela aberta; nas outras, param */
+.vista:not(.ativa) .ceu *{animation-play-state:paused}
+/* coluna azul da ficha: nuvens menores */
+.ceu-p svg{scale:.6}
+.ceu-p .luz{left:-30%;top:-10%;width:160%;height:60%}
 @media (max-width:720px){.ceu .so-pc{display:none}}
 @media (prefers-reduced-motion:reduce){.ceu *{animation:none!important}}
