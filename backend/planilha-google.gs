@@ -9,7 +9,7 @@
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 3;
+const VERSAO = 4;
 const USUARIO = 'CNC';
 const SENHA = 'Jesus';
 
@@ -325,7 +325,10 @@ function midia_(acao, pedido) {
   }
   if (acao === 'midiaRenomear') {
     const a = arquivoMidia_(pedido.id, p);
-    a.setName(String(pedido.nome || a.getName()).replace(/[\/\\]/g, '-').slice(0, 120));
+    const ext = (a.getName().match(/\.[A-Za-z0-9]{1,5}$/) || [''])[0];
+    let nome = String(pedido.nome || a.getName()).replace(/[\/\\]/g, '-').slice(0, 120);
+    if (ext && !nome.toLowerCase().endsWith(ext.toLowerCase())) nome += ext; // mantém a extensão (.jpg, .png...)
+    a.setName(nome);
     return { ok: true, arquivo: infoArquivo_(a) };
   }
   if (acao === 'midiaBaixar') { // o arquivo inteiro, para o site compartilhar no WhatsApp
