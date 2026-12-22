@@ -1230,3 +1230,6 @@ body.md-vendo{overflow:hidden}
 @media (min-width:721px) and (max-width:860px){ nav button svg{display:none} }
 .md-ano{width:auto;flex:0 0 auto;min-width:150px}
 @media (max-width:720px){ .md-ano{min-width:0} }
+.area-ativa{display:inline-flex;align-items:center;gap:8px;background:#EEF3FC;color:var(--azul);border-radius:999px;padding:5px 6px 5px 12px;margin-right:8px;text-transform:none;letter-spacing:0;font-size:13px}
+.area-ativa b{color:var(--marinho)}
+#area-limpar{border:0;background:#fff;color:var(--azul);width:24px;height:24px;border-radius:50%;font:900 15px Montserrat,sans-serif;line-height:1;cursor:pointer}

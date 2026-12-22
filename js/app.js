@@ -11,6 +11,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 let registros = [];
 let filtro = 'todos';
+let filtroArea = null; // {k, nome}: área clicada no Início (ex.: Louvor)
 
 /* ---------- utilidades ---------- */
 const semAcento = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -231,14 +232,15 @@ function desenharAreas() {
   const servem = registros.filter(estaServindo), membros = registros.filter(ehMembro).length;
   const areas = contarAreas(), maior = Math.max(1, ...areas.map(a => a.n));
   $('#m-areas').innerHTML = `<div class="m-cab"><h3>Onde servem na CNC</h3><span>${servem.length ? `${plural(servem.length, '1 pessoa servindo', servem.length + ' pessoas servindo')}${membros ? ` · ${pct(servem.filter(ehMembro).length, membros)}% dos membros` : ''}` : ''}</span></div>
-    ${areas.length ? `<div class="areas-grade">${areas.map(a => `<button type="button" class="area ${a.semArea ? 'sem' : ''}" data-filtro="servindo" title="Ver quem serve na CNC">
+    ${areas.length ? `<div class="areas-grade">${areas.map(a => `<button type="button" class="area ${a.semArea ? 'sem' : ''}" data-filtro="servindo" data-area-f="${esc(a.semArea ? '__sem' : semAcento(a.nome))}" data-area-nome="${esc(a.nome)}" title="Ver quem serve em ${esc(a.nome)}">
       <span class="area-nome">${esc(a.nome)}</span><strong>${a.n}</strong>
       <span class="area-barra"><i data-w="${Math.round(a.n / maior * 100)}"></i></span></button>`).join('')}</div>`
     : `<div class="vazio">Ninguém marcado ainda. Na ficha, em <b>"Já está servindo na CNC?"</b>, marque <b>Sim</b> e escreva a área (ex.: Louvor, Recepção).</div>`}`;
 }
 $('.mosaico').addEventListener('click', e => {
   const b = e.target.closest('[data-filtro]'); if (!b) return;
-  filtro = b.dataset.filtro; marcarFiltro(); irPara('lista');
+  filtro = b.dataset.filtro; filtroArea = b.dataset.areaF ? {k: b.dataset.areaF, nome: b.dataset.areaNome} : null;
+  $('#busca-lista').value = ''; marcarFiltro(); irPara('lista');
 });
 
 /* ---------- topo azul: saudação, data e resumo ---------- */
@@ -337,13 +339,16 @@ function desenharLista() {
   const termo = $('#busca-lista').value;
   const base = ($('#ordem input:checked')?.value === 'recentes' ? recentes() : ordenados()).filter(r => bate(r, termo));
   $$('[data-conta]').forEach(b => b.textContent = base.filter(FILTROS[b.dataset.conta]).length);
-  const lista = base.filter(FILTROS[filtro]);
+  let lista = base.filter(FILTROS[filtro]);
+  if (filtroArea) lista = lista.filter(r => { const a = separarAreas(r.servindoQual).map(semAcento); return filtroArea.k === '__sem' ? !a.length : a.includes(filtroArea.k); });
   $('#lista-total').textContent = '· ' + plural(registros.length, '1 pessoa', `${registros.length} pessoas`);
-  $('#contagem').textContent = lista.length === 1 ? '1 pessoa encontrada' : `${lista.length} pessoas encontradas`;
+  const qtd = lista.length === 1 ? '1 pessoa encontrada' : `${lista.length} pessoas encontradas`;
+  $('#contagem').innerHTML = filtroArea ? `<span class="area-ativa">Servem em <b>${esc(filtroArea.nome)}</b><button type="button" id="area-limpar" title="Mostrar todos que servem" aria-label="Tirar o filtro de área">×</button></span> ${qtd}` : qtd;
   $('#lista').innerHTML = lista.length ? lista.map(linhaLista).join('')
     : `<div class="vazio">${registros.length ? 'Ninguém encontrado com essa busca.' : 'Nenhuma ficha cadastrada ainda.'}</div>`;
 }
 $('#ordem').addEventListener('change', desenharLista);
+$('#contagem').addEventListener('click', e => { if (e.target.closest('#area-limpar')) { filtroArea = null; desenharLista(); } });
 function desenharBuscaRapida() {
   const termo = $('#busca-rapida').value;
   const alvo = $('#resultados-rapidos');
@@ -377,7 +382,7 @@ document.addEventListener('keydown', e => {
 });
 $('#filtros').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  filtro = b.dataset.f; marcarFiltro(); desenharLista();
+  filtro = b.dataset.f; filtroArea = null; marcarFiltro(); desenharLista();
 });
 document.addEventListener('click', e => {
   const lixo = e.target.closest('[data-excluir]');
@@ -2124,3 +2129,4 @@ $('#ag-data').addEventListener('change', desenharAlbumNoForm);
 /* ---------- início ---------- */
 if (sessao()) abrirApp();
 })();
+
