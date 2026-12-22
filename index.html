@@ -56,9 +56,10 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       <img src="img/logo-cnc.png" alt="CNC Church">
       <nav>
         <button data-vista="inicio" class="ativo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Início</button>
-        <button data-vista="ficha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Nova ficha</button>
+        <button data-vista="ficha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span class="nv-pc">Nova </span>ficha</button>
         <button data-vista="lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c2 .6 3.5 2.3 3.5 5.2"/></svg>Membros</button>
         <button data-vista="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/></svg>Agenda</button>
+        <button data-vista="midias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/></svg>Mídias</button>
       </nav>
       <button class="sair" id="btn-sair" title="Sair" aria-label="Sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg></button>
     </div>
@@ -357,6 +358,45 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
         </div>
       </div>
     </div>
+    <div class="vista" id="vista-midias">
+      <section class="painel-topo painel-agenda painel-midias">
+        <div class="topo-raios"></div><div class="topo-arcos"></div>
+        <div class="ceu" aria-hidden="true"><div class="luz"></div><div class="faixa " style="top:8%;animation-duration:95s;animation-delay:-10s"><svg viewBox="0 0 120 64" style="width:150px;opacity:0.14;animation-duration:7s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa " style="top:30%;animation-duration:140s;animation-delay:-70s"><svg viewBox="0 0 120 64" style="width:240px;opacity:0.05;animation-duration:9s"><g class="cheia"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa so-pc" style="top:16%;animation-duration:80s;animation-delay:-40s"><svg viewBox="0 0 120 64" style="width:90px;opacity:0.18;animation-duration:6s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa " style="top:52%;animation-duration:120s;animation-delay:-95s"><svg viewBox="0 0 120 64" style="width:180px;opacity:0.1;animation-duration:8s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa so-pc" style="top:62%;animation-duration:170s;animation-delay:-30s"><svg viewBox="0 0 120 64" style="width:300px;opacity:0.04;animation-duration:10s"><g class="cheia"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa so-pc" style="top:40%;animation-duration:70s;animation-delay:-55s"><svg viewBox="0 0 120 64" style="width:70px;opacity:0.16;animation-duration:5s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div></div>
+        <div class="topo-dentro">
+          <div class="topo-data">Fotos e artes</div>
+          <h1 class="topo-saudacao">Mídias <em>da CNC Church</em></h1>
+          <p class="topo-resumo" id="md-resumo"></p>
+          <div class="md-espaco" id="md-espaco" hidden></div>
+          <button type="button" class="pilula branco" id="md-novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Novo álbum</button>
+        </div>
+      </section>
+      <div class="md">
+        <div class="cartao md-aviso" id="md-aviso" hidden></div>
+        <div id="md-casa" hidden>
+          <div class="cartao md-cartao" id="md-arquivos-cartao">
+            <div class="md-cab"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></svg>Arquivos da igreja <small>logos e artes para usar sempre</small></h2>
+              <span class="esp"></span><button type="button" class="pilula claro peq" id="md-add-arq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Adicionar arquivo</button></div>
+            <div class="md-arquivos" id="md-arquivos"></div>
+          </div>
+          <div class="cartao md-cartao">
+            <div class="md-cab"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Álbuns <small id="md-contagem"></small></h2>
+              <div class="filtros md-tipos" id="md-tipos"></div>
+              <span class="esp"></span>
+              <select class="md-ano" id="md-ano" aria-label="Ano"></select>
+              <label class="md-busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="md-busca" placeholder="Buscar álbum" aria-label="Buscar álbum"></label></div>
+            <div class="md-albuns" id="md-albuns"></div>
+          </div>
+        </div>
+        <div class="cartao md-cartao md-album" id="md-album" hidden>
+          <div class="md-alb-cab" id="md-alb-cab"></div>
+          <div class="md-envio" id="md-envio" hidden></div>
+          <div class="md-fotos" id="md-fotos"></div>
+          <div class="md-sel" id="md-sel" hidden></div>
+          <div class="md-soltar-aviso">Solte as fotos para enviar a este álbum</div>
+        </div>
+      </div>
+      <input type="file" id="md-entrada" multiple hidden>
+    </div>
   </main>
 </section>
 
@@ -394,6 +434,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       <button type="button" class="pilula claro peq" id="ag-excluir-nao">Cancelar</button>
       <button type="button" class="pilula peq" style="background:var(--vermelho);box-shadow:none" id="ag-excluir-sim">Sim, excluir</button>
     </div>
+    <div class="ag-album" id="ag-album" hidden></div>
     <div class="rodape-form">
       <button type="button" class="pilula perigo peq" id="ag-excluir">Excluir</button>
       <a class="pilula claro peq ag-compartilhar" id="ag-compartilhar" target="_blank" rel="noopener">WhatsApp</a>
@@ -403,6 +444,13 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       <button type="submit" class="pilula peq" id="ag-salvar">Salvar</button>
     </div>
   </form>
+</div>
+<div class="md-ver" id="md-ver" role="dialog" aria-modal="true" aria-label="Foto">
+  <div class="md-ver-topo"><div id="md-ver-tit"></div><button type="button" class="md-ver-x" data-ver-fechar aria-label="Fechar">&times;</button></div>
+  <div class="md-ver-img" id="md-ver-img"></div>
+  <button type="button" class="md-ver-nav ant" id="md-ver-ant" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button type="button" class="md-ver-nav prox" id="md-ver-prox" aria-label="Próxima"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="md-ver-acoes" id="md-ver-acoes"></div>
 </div>
 <div class="veu esc-veu" id="esc-veu"><div class="cartao esc-folha" id="esc-folha" role="dialog" aria-modal="true"></div></div>
 <div class="veu" id="veu">

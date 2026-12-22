@@ -140,9 +140,10 @@ async function abrirApp(btn) {
       [planilhaSemFoto && 'as fotos', planilhaSemServindo && 'a resposta "Já está servindo na CNC?"'].filter(Boolean).join(' nem ');
   }
   atualizarTudo();
+  setTimeout(() => carregarMidias(), 1500);
   const v = btn ? {} : lerVista();
   if (v.vista === 'ficha' && v.id && registros.some(r => r.id === v.id)) abrirFicha(v.id);
-  else irPara(['inicio', 'ficha', 'lista', 'agenda'].includes(v.vista) ? v.vista : 'inicio', false);
+  else irPara(['inicio', 'ficha', 'lista', 'agenda', 'midias'].includes(v.vista) ? v.vista : 'inicio', false);
 }
 
 /* ---------- navegação ---------- */
@@ -154,6 +155,7 @@ function irPara(vista, rolar = true) {
   if (vista === 'ficha' && !$('#form-ficha').id.value) novaFicha();
   if (vista === 'lista') desenharLista();
   if (vista === 'agenda') desenharAgenda();
+  if (vista === 'midias') { desenharMidias(); carregarMidias(); }
   if (rolar) window.scrollTo({top: 0, behavior: 'smooth'});
   sessionStorage.setItem(CHAVE_VISTA, JSON.stringify({vista, id: vista === 'ficha' ? $('#form-ficha').id.value : ''}));
 }
@@ -1554,6 +1556,7 @@ function abrirCompromisso(c = {}) {
   $('#ag-confirmar').hidden = true;
   $('#ag-veu').classList.add('ver');
   setTimeout(() => (c.id ? $('#ag-titulo') : $('#ag-titulo')).focus({preventScroll: true}), 50);
+  desenharAlbumNoForm();
 }
 $('#ag-publicar-dia').addEventListener('click', () => {
   const c = formComoDia();
@@ -1634,6 +1637,489 @@ $('#m-agenda-lista').addEventListener('click', e => {
   const d = dataDe(c.data); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = '';
   irPara('agenda'); abrirCompromisso(c);
 });
+
+/* ---------- MÍDIAS: álbuns e arquivos no Google Drive (via script da planilha) ---------- */
+const MD_TIPOS = ['Culto', 'Santa Ceia', 'Evento', 'Batismo', 'Jovens', 'Conferência'];
+const MD_MAX = 20 * 1024 * 1024;
+const md = {estado: 'nada', erro: '', pastas: null, usado: 0, limite: 0, link: '', albuns: [], arquivos: [], fotos: {}, links: {},
+  aberto: '', sel: new Set(), tipo: 'todos', ano: '', busca: '', fila: [], enviando: 0};
+const mdMini = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w480`;
+const mdGrande = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w2000`;
+const mdBaixarUrl = id => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+const mdVideo = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
+const mdPasta = id => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
+const ehImagem = a => /^image\//.test(a.tipo || ''), ehVideo = a => /^video\//.test(a.tipo || '');
+const tamanhoTxt = b => { b = +b || 0; if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + ' KB'; if (b < 1024 ** 3) return (b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0).replace('.', ',') + ' MB'; return (b / 1024 ** 3).toFixed(1).replace('.', ',') + ' GB'; };
+const extensao = n => ((n || '').match(/\.([A-Za-z0-9]{1,5})$/) || [, 'ARQ'])[1].toUpperCase();
+const ICONE_MD = {
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>',
+  pasta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
+  estrela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></svg>',
+  lixo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>',
+  mover: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>',
+  img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  voltar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  prox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
+};
+
+/* carregamento */
+async function carregarMidias(forcar) {
+  if (!NUVEM) { md.estado = 'local'; return; }
+  if (md.estado === 'carregando' || (md.estado === 'ok' && !forcar)) return;
+  md.estado = 'carregando'; desenharMidias();
+  try {
+    const info = await chamar('midiaInfo');
+    Object.assign(md, {pastas: info.pastas, usado: +info.usado || 0, limite: +info.limite || 0, link: info.link || ''});
+    const [al, ar] = await Promise.all([chamar('midiaAlbuns'), chamar('midiaArquivos', {pasta: info.pastas.arquivos})]);
+    md.albuns = al.albuns || []; md.arquivos = ar.arquivos || []; md.links[info.pastas.arquivos] = ar.link || '';
+    md.estado = 'ok';
+  } catch (err) {
+    md.estado = /desconhecida/i.test(err.message) ? 'script' : 'erro'; md.erro = err.message;
+  }
+  desenharMidias(); desenharAlbumNoForm();
+}
+async function carregarFotos(id) {
+  const r = await chamar('midiaArquivos', {pasta: id});
+  md.fotos[id] = (r.arquivos || []).sort((a, b) => (a.criado || '').localeCompare(b.criado || '') || a.nome.localeCompare(b.nome));
+  md.links[id] = r.link || '';
+  const al = md.albuns.find(a => a.id === id);
+  if (al) { al.qtd = md.fotos[id].length; al.tamanho = md.fotos[id].reduce((s, a) => s + (+a.tamanho || 0), 0); }
+}
+const albumDe = id => md.albuns.find(a => a.id === id);
+const albunsOrdenados = () => [...md.albuns].sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criado || '').localeCompare(a.criado || ''));
+const compromissosDoDia = data => agenda.filter(c => c.data === data).sort(ordemAg);
+const capasDe = al => { const c = al.capa ? [al.capa] : []; return [...c, ...(al.amostra || []).filter(x => x !== al.capa)].slice(0, 3); };
+
+/* desenho da aba */
+function desenharMidias() {
+  if (!$('#vista-midias')) return;
+  const ok = md.estado === 'ok';
+  $('#md-aviso').hidden = ok || md.estado === 'nada';
+  $('#md-aviso').innerHTML = md.estado === 'carregando' ? '<span class="girando azul"></span> Abrindo as mídias no Google Drive...'
+    : md.estado === 'local' ? '<b>As mídias precisam da planilha Google.</b> Neste modo (dados só neste aparelho) não há onde guardar as fotos.'
+    : md.estado === 'script' ? '<b>Falta atualizar o script da planilha.</b> Cole o <code>backend/planilha-google.gs</code> novo no Apps Script, rode “autorizarDrive” e publique uma nova versão (passo a passo no README).'
+    : md.estado === 'erro' ? `<b>Não consegui abrir as mídias:</b> ${esc(md.erro)} <button type="button" class="pilula claro peq" data-md-recarregar>Tentar de novo</button>` : '';
+  $('#md-casa').hidden = !ok || !!md.aberto; $('#md-album').hidden = !ok || !md.aberto;
+  $('#md-novo').disabled = !ok;
+  // topo
+  const total = md.albuns.reduce((s, a) => s + (+a.qtd || 0), 0), ult = albunsOrdenados()[0];
+  $('#md-resumo').innerHTML = ok ? `<b>${plural(md.albuns.length, '1 álbum', md.albuns.length + ' álbuns')}</b> · <b>${plural(total, '1 foto', total + ' fotos')}</b>${ult ? ` · último álbum: <b>${esc(ult.tema)}</b>, ${dataDe(ult.data) ? dataDe(ult.data).getDate() + ' de ' + MESES[dataDe(ult.data).getMonth()].toLowerCase() : ''}` : ''}`
+    : 'Logos, artes e os álbuns de fotos da igreja, na qualidade original.';
+  const pct = md.limite ? Math.min(100, md.usado / md.limite * 100) : 0;
+  $('#md-espaco').hidden = !ok || !md.limite;
+  $('#md-espaco').innerHTML = `<div class="tx"><span>Espaço do Google Drive</span><span>${tamanhoTxt(md.usado)} de ${tamanhoTxt(md.limite)}</span></div><div class="bar ${pct > 90 ? 'cheio' : ''}"><i style="width:${Math.max(1.5, pct)}%"></i></div>`;
+  if (!ok) return;
+  if (md.aberto) desenharAlbum(); else { desenharArquivos(); desenharAlbuns(); }
+}
+function desenharArquivos() {
+  $('#md-arquivos').innerHTML = md.arquivos.length ? [...md.arquivos].sort((a, b) => (b.criado || '').localeCompare(a.criado || '')).map(a => `
+    <div class="md-arq" data-ver="${esc(a.id)}" data-lista="arquivos">
+      <div class="md-arq-im">${miniatura(a)}</div>
+      <div class="md-arq-info"><div><b title="${esc(a.nome)}">${esc(a.nome.replace(/\.[^.]+$/, ''))}</b><small>${extensao(a.nome)} · ${tamanhoTxt(a.tamanho)}</small></div>
+        <div class="md-ac"><a class="md-mini" href="${mdBaixarUrl(a.id)}" target="_blank" rel="noopener" data-parar title="Baixar" aria-label="Baixar ${esc(a.nome)}">${ICONE_MD.down}</a><button type="button" class="md-mini w" data-whats="${esc(a.id)}" title="Enviar no WhatsApp" aria-label="Enviar ${esc(a.nome)} no WhatsApp">${ICONE_WHATS}</button></div></div>
+    </div>`).join('')
+    : `<div class="vazio md-vazio">Nenhum arquivo ainda. Clique em <b>Adicionar arquivo</b> para guardar a logo e as artes da igreja.</div>`;
+}
+function miniatura(a, grande) {
+  const icone = `<span class="md-tipo">${ehVideo(a) ? ICONE_MD.play : extensao(a.nome)}</span>`;
+  if (!ehImagem(a) && !ehVideo(a) && !/pdf/.test(a.tipo || '')) return icone;
+  return `<img src="${grande ? mdGrande(a.id) : mdMini(a.id)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'md-tipo',textContent:'${extensao(a.nome)}'}))">${ehVideo(a) ? `<span class="md-play">${ICONE_MD.play}</span>` : ''}`;
+}
+function desenharAlbuns() {
+  const todos = albunsOrdenados();
+  const anos = [...new Set(todos.map(a => (a.data || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const tiposUsados = [...new Set([...MD_TIPOS.filter(t => todos.some(a => a.tipo === t)), ...todos.map(a => a.tipo).filter(Boolean)])];
+  if (md.tipo !== 'todos' && !tiposUsados.includes(md.tipo)) md.tipo = 'todos';
+  $('#md-tipos').innerHTML = [['todos', 'Todos', todos.length], ...tiposUsados.map(t => [t, t, todos.filter(a => a.tipo === t).length])]
+    .map(([v, t, n]) => `<button type="button" class="${md.tipo === v ? 'ativo' : ''}" data-md-tipo="${esc(v)}">${esc(t)} <b>${n}</b></button>`).join('');
+  $('#md-ano').innerHTML = `<option value="">Todos os anos</option>` + anos.map(a => `<option ${md.ano === a ? 'selected' : ''}>${a}</option>`).join('');
+  const t = semAcento(md.busca);
+  const lista = todos.filter(a => (md.tipo === 'todos' || a.tipo === md.tipo) && (!md.ano || (a.data || '').startsWith(md.ano)) && (!t || semAcento(a.tema + ' ' + (a.descricao || '')).includes(t)));
+  $('#md-albuns').innerHTML = lista.map(a => {
+    const d = dataDe(a.data), cs = capasDe(a);
+    return `<button type="button" class="md-alb" data-album="${esc(a.id)}">
+      <span class="md-capa n${cs.length}">${cs.map(id => `<i><img src="${mdMini(id)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></i>`).join('') || `<i class="md-capa-vazia">${ICONE_MD.img}</i>`}
+        ${d ? `<span class="md-data"><b>${String(d.getDate()).padStart(2, '0')}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></span>` : ''}
+        <span class="md-qtd">${plural(+a.qtd || 0, '1 foto', (+a.qtd || 0) + ' fotos')}</span></span>
+      <span class="md-alb-info"><b>${esc(a.tema)}</b><span>${d ? esc(dataLonga(d)) + ' de ' + d.getFullYear() : ''}</span>${a.tipo ? `<span class="selo ${classeTipo(a.tipo)}">${esc(a.tipo)}</span>` : ''}</span></button>`;
+  }).join('') + `<button type="button" class="md-alb md-alb-novo" data-md-novo><span><span class="mais">+</span>Novo álbum<small>por data ou evento da agenda</small></span></button>`;
+  $('#md-contagem').textContent = lista.length !== todos.length ? `${lista.length} de ${todos.length}` : '';
+}
+function desenharAlbum() {
+  const al = albumDe(md.aberto); if (!al) { md.aberto = ''; desenharMidias(); return; }
+  const fotos = md.fotos[al.id], d = dataDe(al.data);
+  const comp = compromissosDoDia(al.data);
+  $('#md-alb-cab').innerHTML = `
+    <button type="button" class="md-voltar" data-md-voltar aria-label="Voltar para os álbuns">${ICONE_MD.voltar}</button>
+    ${d ? `<div class="md-dt"><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></div>` : ''}
+    <div class="md-alb-tit"><h2>${esc(al.tema)} <button type="button" class="md-lapis" data-md-editar title="Editar tema, data e tipo" aria-label="Editar álbum">${ICONE_MD.lapis}</button></h2>
+      <p>${[d && `${dataLonga(d)} de ${d.getFullYear()}`, fotos ? plural(fotos.length, '1 foto', fotos.length + ' fotos') : '', fotos && tamanhoTxt(al.tamanho), 'qualidade original'].filter(Boolean).map(esc).join(' · ')}</p>
+      ${al.descricao ? `<p class="md-desc">${esc(al.descricao)}</p>` : ''}
+      ${comp.length ? `<div class="md-ligado">${comp.map(c => `<button type="button" data-md-comp="${esc(c.id)}">${ICONE_MD.cal}Na agenda: ${esc(c.titulo)}${c.inicio ? ' · ' + esc(c.inicio) : ''}</button>`).join('')}</div>` : ''}</div>
+    <div class="md-alb-acoes">
+      <button type="button" class="pilula peq" data-md-subir>${ICONE_MD.up}Subir fotos</button>
+      <button type="button" class="pilula claro peq" data-md-baixar-tudo>${ICONE_MD.down}Baixar tudo</button>
+      <a class="pilula claro peq" href="${esc(md.links[al.id] || mdPasta(al.id))}" target="_blank" rel="noopener">${ICONE_MD.pasta}Abrir no Drive</a>
+    </div>`;
+  desenharEnvio();
+  if (!fotos) { $('#md-fotos').innerHTML = '<div class="vazio"><span class="girando azul"></span> Carregando as fotos...</div>'; $('#md-sel').hidden = true; return; }
+  $('#md-fotos').innerHTML = fotos.length ? fotos.map(a => `
+    <div class="md-ft ${md.sel.has(a.id) ? 'sel' : ''}" data-ver="${esc(a.id)}" data-lista="album">${miniatura(a)}
+      <button type="button" class="md-chk" data-md-sel="${esc(a.id)}" aria-label="Selecionar ${esc(a.nome)}" aria-pressed="${md.sel.has(a.id)}">${md.sel.has(a.id) ? '✓' : ''}</button>
+      ${al.capa === a.id ? '<span class="md-capa-t">Capa</span>' : ''}</div>`).join('')
+    : `<div class="md-solta-vazia" data-md-subir><span class="ic">${ICONE_MD.img}</span><b>Álbum vazio</b>Clique aqui ou em <b>Subir fotos</b>${matchMedia('(pointer: fine)').matches ? ', ou arraste as fotos para esta área' : ''}. Pode subir quantas quiser.</div>`;
+  const n = md.sel.size;
+  $('#md-sel').hidden = !n;
+  $('#md-sel').innerHTML = n ? `<b>${plural(n, '1 selecionada', n + ' selecionadas')}</b><button type="button" class="md-sel-limpar" data-md-sel-limpar>Limpar</button><span class="esp"></span>
+    <button type="button" class="pilula peq verde" data-md-acao="whats">${ICONE_WHATS}WhatsApp</button>
+    <button type="button" class="pilula peq" data-md-acao="baixar">${ICONE_MD.down}Baixar</button>
+    <button type="button" class="pilula peq" data-md-acao="mover">${ICONE_MD.mover}Mover</button>
+    ${n === 1 ? `<button type="button" class="pilula peq" data-md-acao="capa">${ICONE_MD.estrela}Usar como capa</button>` : ''}
+    <button type="button" class="pilula peq" data-md-acao="apagar">${ICONE_MD.lixo}Apagar</button>` : '';
+}
+async function abrirAlbum(id) {
+  md.aberto = id; md.sel.clear(); desenharMidias(); window.scrollTo({top: 0, behavior: 'smooth'});
+  if (!md.fotos[id]) {
+    try { await carregarFotos(id); } catch (err) { aviso('Não consegui abrir o álbum: ' + err.message, true); }
+    if (md.aberto === id) desenharMidias();
+  }
+}
+
+/* álbum: criar e editar */
+function abrirFormAlbum(al) {
+  const novo = !al; al = al || {data: iso(new Date()), tipo: ''};
+  let tipo = al.tipo || '';
+  abrirFolha(cabFolha(novo ? 'Novo álbum' : 'Editar álbum', novo ? 'Escolha a data: o site mostra o que tinha na agenda nesse dia.' : 'Mude o tema, a data, o tipo ou a descrição.') + `
+    <form id="md-form" class="md-form" autocomplete="off">
+      <label class="fc-rot" for="md-f-data">Data</label><input type="date" id="md-f-data" required value="${esc(al.data || '')}">
+      <div id="md-sugere"></div>
+      <label class="fc-rot" for="md-f-tema">Tema do álbum</label><input type="text" id="md-f-tema" required maxlength="90" placeholder="Ex.: Culto de Santa Ceia" value="${esc(al.tema || '')}">
+      <span class="fc-rot">Tipo</span><div class="esc-pilulas md-tipos-f" id="md-f-tipos"></div>
+      <input type="text" id="md-f-outro" maxlength="30" placeholder="Qual tipo?" hidden>
+      <label class="fc-rot" for="md-f-desc">Descrição (opcional)</label><input type="text" id="md-f-desc" maxlength="200" value="${esc(al.descricao || '')}">
+      <div class="esc-folha-rodape">${novo ? '' : `<button type="button" class="pilula perigo peq" id="md-f-excluir">${ICONE_MD.lixo}Excluir álbum</button><span class="esp"></span>`}
+        <button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="submit" class="pilula peq" id="md-f-ok">${novo ? 'Criar álbum' : 'Salvar'}</button></div>
+    </form>`);
+  const outro = $('#md-f-outro');
+  const pilulas = () => {
+    const custom = tipo && !MD_TIPOS.includes(tipo);
+    $('#md-f-tipos').innerHTML = [...MD_TIPOS, '+ outro'].map(t => `<button type="button" class="${(t === tipo || (t === '+ outro' && (custom || !outro.hidden))) ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+    if (custom) { outro.hidden = false; outro.value = tipo; }
+  };
+  const sugerir = () => {
+    const cs = compromissosDoDia($('#md-f-data').value);
+    $('#md-sugere').innerHTML = cs.map(c => { const d = dataDe(c.data); return `<div class="md-sugere"><div class="md-dt peq"><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></div><p>Na agenda deste dia:<br><b>${esc(c.titulo)}</b>${c.inicio ? ' · ' + esc(c.inicio) : ''}</p><button type="button" class="pilula peq" data-usar="${esc(c.id)}">Usar</button></div>`; }).join('');
+  };
+  pilulas(); sugerir();
+  $('#md-f-data').addEventListener('change', sugerir);
+  $('#md-f-tipos').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    if (b.dataset.t === '+ outro') { outro.hidden = false; tipo = outro.value.trim(); outro.focus(); }
+    else { tipo = tipo === b.dataset.t ? '' : b.dataset.t; outro.hidden = true; outro.value = ''; }
+    pilulas();
+  });
+  outro.addEventListener('input', () => { tipo = outro.value.trim(); });
+  $('#md-sugere').addEventListener('click', e => {
+    const b = e.target.closest('[data-usar]'); if (!b) return;
+    const c = agenda.find(x => x.id === b.dataset.usar); if (!c) return;
+    $('#md-f-tema').value = c.titulo;
+    tipo = c.tipo === 'Santa Ceia' || c.tipo === 'Culto' || c.tipo === 'Evento' || c.tipo === 'Conferência' ? c.tipo : (c.tipo ? c.tipo : '');
+    outro.hidden = true; pilulas(); al.compromisso = c.id;
+  });
+  $('#md-f-excluir')?.addEventListener('click', () => confirmarFolha(`Excluir o álbum “${esc(al.tema)}”?`,
+    `${plural(+al.qtd || 0, 'A foto dele vai', `As ${+al.qtd || 0} fotos dele vão`)} para a lixeira do Google Drive (dá para recuperar por 30 dias).`, 'Excluir álbum', async () => {
+      await chamar('midiaAlbumExcluir', {id: al.id});
+      md.albuns = md.albuns.filter(a => a.id !== al.id); delete md.fotos[al.id]; md.aberto = '';
+      desenharMidias(); desenharAlbumNoForm(); aviso('Álbum excluído (está na lixeira do Drive).');
+    }));
+  $('#md-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const dados = {id: al.id || '', data: $('#md-f-data').value, tema: $('#md-f-tema').value.trim().replace(/\s+/g, ' '), tipo: (tipo || '').trim(), descricao: $('#md-f-desc').value.trim()};
+    if (al.compromisso) dados.compromisso = al.compromisso;
+    if (!dados.data || !dados.tema) { aviso('Preencha a data e o tema.', true); return; }
+    const btn = $('#md-f-ok'); carregando(btn, true);
+    try {
+      const salvo = (await chamar('midiaAlbumSalvar', {album: dados})).album;
+      const i = md.albuns.findIndex(a => a.id === salvo.id); i >= 0 ? md.albuns[i] = {...md.albuns[i], ...salvo} : md.albuns.push(salvo);
+      if (novo) md.fotos[salvo.id] = [];
+      fecharFolha(); desenharAlbumNoForm();
+      if (novo) { await abrirAlbum(salvo.id); aviso('Álbum criado! Agora clique em “Subir fotos”.'); } else { desenharMidias(); aviso('Álbum atualizado.'); }
+    } catch (err) { carregando(btn, false); aviso('Não consegui salvar: ' + err.message, true); }
+  });
+  if (novo) setTimeout(() => $('#md-f-tema')?.focus(), 50);
+}
+function confirmarFolha(tit, txt, botao, fn) {
+  abrirFolha(cabFolha(tit, txt) + `<div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="button" class="pilula peq esc-perigo" id="cf-sim">${esc(botao)}</button></div>`);
+  $('#cf-sim').addEventListener('click', async () => {
+    const b = $('#cf-sim'); carregando(b, true);
+    try { await fn(); fecharFolha(); } catch (err) { carregando(b, false); aviso('Não deu certo: ' + err.message, true); }
+  });
+}
+
+/* envio das fotos: uma a uma, na qualidade original */
+const lerBase64 = arq => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(r.error || new Error('não consegui ler o arquivo')); r.readAsDataURL(arq); });
+function subirArquivos(lista, pasta) {
+  const novos = [...lista].map(f => ({f, pasta, estado: 'espera', erro: '', url: /^image\//.test(f.type) ? URL.createObjectURL(f) : ''}));
+  if (!novos.length) return;
+  for (const n of novos) if (n.f.size > MD_MAX) { n.estado = 'erro'; n.erro = `maior que 20 MB (${tamanhoTxt(n.f.size)}): coloque direto na pasta do Drive`; }
+  md.fila.push(...novos); desenharEnvio(); trabalharFila();
+}
+async function trabalharFila() {
+  while (md.enviando < 2) {
+    const item = md.fila.find(x => x.estado === 'espera'); if (!item) break;
+    item.estado = 'enviando'; md.enviando++; desenharEnvio();
+    (async () => {
+      for (let tentativa = 1; ; tentativa++) {
+        try {
+          const dados = await lerBase64(item.f);
+          const r = await chamar('midiaEnviar', {pasta: item.pasta, nome: item.f.name || 'foto.jpg', tipo: item.f.type || 'application/octet-stream', dados});
+          item.estado = 'ok';
+          if (item.pasta === md.pastas.arquivos) md.arquivos.push(r.arquivo);
+          else {
+            (md.fotos[item.pasta] ||= []).push(r.arquivo);
+            const al = albumDe(item.pasta);
+            if (al) { al.qtd = (+al.qtd || 0) + 1; al.tamanho = (+al.tamanho || 0) + (+r.arquivo.tamanho || 0); if (ehImagem(r.arquivo) && (al.amostra ||= []).length < 3) al.amostra.push(r.arquivo.id); }
+            md.usado += +r.arquivo.tamanho || 0;
+          }
+          break;
+        } catch (err) {
+          if (tentativa < 3 && !/20 MB|fora da área/.test(err.message)) { await new Promise(z => setTimeout(z, 1500 * tentativa)); continue; }
+          item.estado = 'erro'; item.erro = err.message; break;
+        }
+      }
+      md.enviando--; desenharMidias(); trabalharFila();
+    })();
+  }
+  if (!md.enviando && md.fila.length && md.fila.every(x => x.estado === 'ok' || x.estado === 'erro')) {
+    const ok = md.fila.filter(x => x.estado === 'ok').length, erros = md.fila.length - ok;
+    if (!md.avisouFim) { md.avisouFim = true; aviso(erros ? `${plural(ok, '1 arquivo enviado', ok + ' arquivos enviados')}; ${plural(erros, '1 não foi', erros + ' não foram')}.` : `Pronto! ${plural(ok, '1 arquivo enviado', ok + ' arquivos enviados')} na qualidade original.`, !!erros); }
+  } else md.avisouFim = false;
+}
+function desenharEnvio() {
+  const caixas = [$('#md-envio')]; if (!caixas[0]) return;
+  const f = md.fila, total = f.length;
+  if (!total) { caixas[0].hidden = true; return; }
+  const feitos = f.filter(x => x.estado === 'ok').length, erros = f.filter(x => x.estado === 'erro'), rodando = f.some(x => x.estado === 'espera' || x.estado === 'enviando');
+  const bytes = f.reduce((s, x) => s + x.f.size, 0), prontos = f.filter(x => x.estado === 'ok' || x.estado === 'erro').reduce((s, x) => s + x.f.size, 0);
+  caixas[0].hidden = false;
+  caixas[0].innerHTML = `<div class="tx"><b>${rodando ? `Enviando ${Math.min(total, feitos + erros.length + 1)} de ${total}` : `${plural(feitos, '1 arquivo enviado', feitos + ' arquivos enviados')}`}</b><span>${rodando ? `${tamanhoTxt(prontos)} de ${tamanhoTxt(bytes)} · qualidade original` : erros.length ? plural(erros.length, '1 com problema', erros.length + ' com problema') : 'tudo certo ✓'}</span>
+      ${rodando ? '' : '<button type="button" class="md-envio-x" data-md-envio-fechar aria-label="Fechar">&times;</button>'}</div>
+    <div class="bar"><i style="width:${bytes ? Math.round(prontos / bytes * 100) : 0}%"></i></div>
+    <div class="md-fila">${f.slice(-14).map(x => `<span class="md-fila-it ${x.estado}" title="${esc(x.f.name + (x.erro ? ': ' + x.erro : ''))}">${x.url ? `<img src="${x.url}" alt="">` : `<em>${extensao(x.f.name)}</em>`}</span>`).join('')}</div>
+    ${erros.length ? `<div class="md-erros">${erros.slice(0, 4).map(x => `<div>⚠️ <b>${esc(x.f.name)}</b>: ${esc(x.erro)}</div>`).join('')}${erros.some(x => !/20 MB/.test(x.erro)) && !rodando ? '<button type="button" class="pilula claro peq" data-md-reenviar>Tentar de novo</button>' : ''}</div>` : ''}
+    ${rodando ? '<div class="dica-md">💡 Pode continuar usando o site; só não feche esta página até terminar.</div>' : ''}`;
+}
+window.addEventListener('beforeunload', e => { if (md.fila.some(x => x.estado === 'espera' || x.estado === 'enviando')) { e.preventDefault(); e.returnValue = ''; } });
+
+/* visualizador em tela cheia */
+let mdVer = {lista: [], i: 0, origem: ''};
+function abrirVisualizador(id, origem) {
+  const lista = origem === 'arquivos' ? [...md.arquivos].sort((a, b) => (b.criado || '').localeCompare(a.criado || '')) : (md.fotos[md.aberto] || []);
+  const i = lista.findIndex(a => a.id === id); if (i < 0) return;
+  mdVer = {lista, i, origem}; $('#md-ver').classList.add('ver'); document.body.classList.add('md-vendo'); desenharVisualizador();
+}
+function fecharVisualizador() { $('#md-ver').classList.remove('ver'); document.body.classList.remove('md-vendo'); $('#md-ver-img').innerHTML = ''; }
+function desenharVisualizador() {
+  const a = mdVer.lista[mdVer.i]; if (!a) { fecharVisualizador(); return; }
+  const al = mdVer.origem === 'album' ? albumDe(md.aberto) : null;
+  $('#md-ver-tit').innerHTML = `<b>${esc(al ? al.tema : a.nome)}</b><small>${mdVer.lista.length > 1 ? `${mdVer.i + 1} de ${mdVer.lista.length} · ` : ''}${tamanhoTxt(a.tamanho)}${al ? '' : ''}</small>`;
+  $('#md-ver-img').innerHTML = ehVideo(a) ? `<iframe src="${mdVideo(a.id)}" allow="autoplay; fullscreen" allowfullscreen title="${esc(a.nome)}"></iframe>`
+    : ehImagem(a) || /pdf/.test(a.tipo) ? `<img src="${mdGrande(a.id)}" alt="${esc(a.nome)}" referrerpolicy="no-referrer">` : `<span class="md-tipo grande">${extensao(a.nome)}</span>`;
+  $('#md-ver-ant').hidden = mdVer.i === 0; $('#md-ver-prox').hidden = mdVer.i >= mdVer.lista.length - 1;
+  $('#md-ver-acoes').innerHTML = `
+    <button type="button" class="w" data-ver-acao="whats">${ICONE_WHATS}WhatsApp</button>
+    <a href="${mdBaixarUrl(a.id)}" target="_blank" rel="noopener">${ICONE_MD.down}Baixar</a>
+    ${al ? `<button type="button" data-ver-acao="capa" class="${al.capa === a.id ? 'on' : ''}">${ICONE_MD.estrela}${al.capa === a.id ? 'É a capa' : 'Capa'}</button>` : `<button type="button" data-ver-acao="renomear">${ICONE_MD.lapis}Renomear</button>`}
+    <button type="button" data-ver-acao="apagar">${ICONE_MD.lixo}Apagar</button>`;
+}
+function passarVisualizador(d) { const n = mdVer.i + d; if (n < 0 || n >= mdVer.lista.length) return; mdVer.i = n; desenharVisualizador(); }
+
+/* WhatsApp: prepara o arquivo e abre o Compartilhar do celular */
+const arquivoDeBase64 = (b64, nome, tipo) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], nome, {type: tipo}); };
+function enviarWhats(ids) {
+  const itens = ids.map(id => [...md.arquivos, ...Object.values(md.fotos).flat()].find(a => a.id === id)).filter(Boolean);
+  if (!itens.length) return;
+  const toque = matchMedia('(pointer: coarse)').matches && !!navigator.share;
+  const grande = itens.reduce((s, a) => s + (+a.tamanho || 0), 0) > 60 * 1024 * 1024;
+  abrirFolha(cabFolha('Enviar no WhatsApp', itens.length > 1 ? `${itens.length} arquivos selecionados.` : esc(itens[0].nome)) + `
+    <div class="esc-pub md-whats-ops">
+      ${toque && !grande ? `<button type="button" class="pub-op" id="mw-agora" disabled><span class="pub-ic verde">${ICONE_WHATS}</span><b>Enviar agora como foto</b><small id="mw-prep">Preparando...</small></button>` : ''}
+      <button type="button" class="pub-op" id="mw-doc"><span class="pub-ic">${ICONE_MD.down}</span><b>${toque ? 'Salvar para enviar como documento' : 'Baixar para anexar no WhatsApp'}</b><small>Chega na qualidade original (ideal para logos e artes)</small></button>
+    </div>
+    <div class="dica-md">${toque ? 'Como documento: no WhatsApp toque no clipe 📎 → <b>Documento</b> → escolha o arquivo salvo.' : 'No WhatsApp Web ou no aplicativo: clique no clipe 📎 → <b>Documento</b> (qualidade original) ou <b>Fotos e vídeos</b>, e escolha o arquivo baixado.'}</div>`);
+  let arquivos = null;
+  if (toque && !grande) {
+    let feitos = 0;
+    Promise.all(itens.map(async a => { const r = await chamar('midiaBaixar', {id: a.id}); $('#mw-prep') && ($('#mw-prep').textContent = `Preparando ${++feitos} de ${itens.length}...`); return arquivoDeBase64(r.dados, r.nome, r.tipo); }))
+      .then(fs => { arquivos = fs; const b = $('#mw-agora'); if (!b) return;
+        if (navigator.canShare && !navigator.canShare({files: fs})) { $('#mw-prep').textContent = 'Este celular não deixa compartilhar daqui: use a opção de baixo.'; return; }
+        b.disabled = false; $('#mw-prep').textContent = 'Abre o Compartilhar: escolha o WhatsApp e o grupo. O WhatsApp diminui um pouco a qualidade'; })
+      .catch(err => { $('#mw-prep') && ($('#mw-prep').textContent = 'Não consegui preparar: ' + err.message); });
+    $('#mw-agora').addEventListener('click', async () => {
+      if (!arquivos) return;
+      try { await navigator.share({files: arquivos}); fecharFolha(); }
+      catch (err) { if (err.name !== 'AbortError') aviso('Não consegui compartilhar: ' + err.message, true); }
+    });
+  }
+  $('#mw-doc').addEventListener('click', () => { baixarVarios(itens.map(a => a.id)); fecharFolha(); });
+}
+function baixarVarios(ids) {
+  ids.forEach((id, k) => setTimeout(() => { const a = document.createElement('a'); a.href = mdBaixarUrl(id); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }, k * 700));
+  if (ids.length > 1) aviso(`Baixando ${ids.length} arquivos. Se o navegador perguntar, permita vários downloads.`);
+}
+
+/* ações nas fotos */
+async function apagarArquivos(ids, depois) {
+  const n = ids.length;
+  confirmarFolha(n > 1 ? `Apagar ${n} arquivos?` : 'Apagar este arquivo?', 'Eles vão para a lixeira do Google Drive (dá para recuperar por 30 dias).', 'Apagar', async () => {
+    await chamar('midiaExcluir', {ids});
+    const fora = new Set(ids);
+    md.arquivos = md.arquivos.filter(a => !fora.has(a.id));
+    for (const k of Object.keys(md.fotos)) {
+      const antes = md.fotos[k].length; const tirados = md.fotos[k].filter(a => fora.has(a.id));
+      md.fotos[k] = md.fotos[k].filter(a => !fora.has(a.id));
+      const al = albumDe(k); if (al && antes !== md.fotos[k].length) {
+        al.qtd = md.fotos[k].length; al.tamanho = md.fotos[k].reduce((s, a) => s + (+a.tamanho || 0), 0);
+        al.amostra = (al.amostra || []).filter(x => !fora.has(x)); if (fora.has(al.capa)) al.capa = '';
+        md.usado -= tirados.reduce((s, a) => s + (+a.tamanho || 0), 0);
+      }
+    }
+    md.sel.clear(); desenharMidias(); if (depois) depois();
+    aviso(n > 1 ? `${n} arquivos apagados (estão na lixeira do Drive).` : 'Apagado (está na lixeira do Drive).');
+  });
+}
+function moverArquivos(ids) {
+  const origem = md.aberto;
+  const destinos = albunsOrdenados().filter(a => a.id !== origem);
+  abrirFolha(cabFolha('Mover para…', plural(ids.length, '1 arquivo selecionado', ids.length + ' arquivos selecionados')) + `
+    <div class="md-mover">${md.pastas.arquivos !== origem ? `<button type="button" data-destino="${esc(md.pastas.arquivos)}">${ICONE_MD.estrela}<span><b>Arquivos da igreja</b><small>logos e artes</small></span></button>` : ''}
+      ${destinos.map(a => `<button type="button" data-destino="${esc(a.id)}">${ICONE_MD.pasta}<span><b>${esc(a.tema)}</b><small>${dataDe(a.data) ? dataDe(a.data).toLocaleDateString('pt-BR') : ''} · ${plural(+a.qtd || 0, '1 foto', (+a.qtd || 0) + ' fotos')}</small></span></button>`).join('')}</div>`);
+  folha.querySelector('.md-mover').addEventListener('click', async e => {
+    const b = e.target.closest('[data-destino]'); if (!b) return;
+    const destino = b.dataset.destino; b.disabled = true;
+    try {
+      await chamar('midiaMover', {ids, pasta: destino});
+      const movidos = (md.fotos[origem] || []).filter(a => ids.includes(a.id));
+      md.fotos[origem] = (md.fotos[origem] || []).filter(a => !ids.includes(a.id));
+      const ao = albumDe(origem); if (ao) { ao.qtd = md.fotos[origem].length; ao.tamanho = md.fotos[origem].reduce((s, a) => s + (+a.tamanho || 0), 0); ao.amostra = (ao.amostra || []).filter(x => !ids.includes(x)); if (ids.includes(ao.capa)) ao.capa = ''; }
+      if (destino === md.pastas.arquivos) md.arquivos.push(...movidos);
+      else { if (md.fotos[destino]) md.fotos[destino].push(...movidos); const ad = albumDe(destino); if (ad) { ad.qtd = (+ad.qtd || 0) + movidos.length; ad.tamanho = (+ad.tamanho || 0) + movidos.reduce((s, a) => s + (+a.tamanho || 0), 0); ad.amostra = [...(ad.amostra || []), ...movidos.filter(ehImagem).map(a => a.id)].slice(0, 3); } }
+      md.sel.clear(); fecharFolha(); desenharMidias(); aviso(`${plural(ids.length, '1 arquivo movido', ids.length + ' arquivos movidos')}.`);
+    } catch (err) { b.disabled = false; aviso('Não consegui mover: ' + err.message, true); }
+  });
+}
+async function usarComoCapa(id) {
+  const al = albumDe(md.aberto); if (!al) return;
+  try {
+    const salvo = (await chamar('midiaAlbumSalvar', {album: {id: al.id, capa: id}})).album;
+    Object.assign(al, {capa: salvo.capa});
+    md.sel.clear(); desenharMidias(); if ($('#md-ver').classList.contains('ver')) desenharVisualizador();
+    aviso('Capa do álbum trocada.');
+  } catch (err) { aviso('Não consegui trocar a capa: ' + err.message, true); }
+}
+function renomearArquivo(a) {
+  abrirFolha(cabFolha('Renomear arquivo') + `<form id="md-ren" class="md-form"><label class="fc-rot" for="md-ren-nome">Nome</label><input type="text" id="md-ren-nome" maxlength="100" required value="${esc(a.nome.replace(/\.[^.]+$/, ''))}">
+    <div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="submit" class="pilula peq" id="md-ren-ok">Salvar</button></div></form>`);
+  $('#md-ren').addEventListener('submit', async e => {
+    e.preventDefault(); const b = $('#md-ren-ok'); carregando(b, true);
+    const ext = (a.nome.match(/\.[^.]+$/) || [''])[0];
+    try { const r = (await chamar('midiaRenomear', {id: a.id, nome: $('#md-ren-nome').value.trim() + ext})).arquivo; a.nome = r.nome; fecharFolha(); desenharMidias(); desenharVisualizador(); aviso('Nome trocado.'); }
+    catch (err) { carregando(b, false); aviso('Não consegui renomear: ' + err.message, true); }
+  });
+}
+
+/* eventos */
+const mdEntrada = $('#md-entrada');
+let mdDestino = '';
+function escolherArquivos(pasta, livre) {
+  mdDestino = pasta; mdEntrada.accept = livre ? '' : 'image/*,video/*'; mdEntrada.value = ''; mdEntrada.click();
+}
+mdEntrada.addEventListener('change', () => { if (mdEntrada.files.length && mdDestino) subirArquivos(mdEntrada.files, mdDestino); mdEntrada.value = ''; });
+$('#md-novo').addEventListener('click', () => abrirFormAlbum());
+$('#md-add-arq').addEventListener('click', () => escolherArquivos(md.pastas.arquivos, true));
+$('#md-busca').addEventListener('input', e => { md.busca = e.target.value; desenharAlbuns(); });
+$('#md-ano').addEventListener('change', e => { md.ano = e.target.value; desenharAlbuns(); });
+$('#vista-midias').addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('[data-md-recarregar]')) { carregarMidias(true); return; }
+  const tp = t.closest('[data-md-tipo]'); if (tp) { md.tipo = tp.dataset.mdTipo; desenharAlbuns(); return; }
+  if (t.closest('[data-md-novo]')) { abrirFormAlbum(); return; }
+  const al = t.closest('[data-album]'); if (al) { abrirAlbum(al.dataset.album); return; }
+  if (t.closest('[data-md-voltar]')) { md.aberto = ''; md.sel.clear(); desenharMidias(); return; }
+  if (t.closest('[data-md-editar]')) { abrirFormAlbum(albumDe(md.aberto)); return; }
+  if (t.closest('[data-md-subir]')) { escolherArquivos(md.aberto); return; }
+  if (t.closest('[data-md-baixar-tudo]')) {
+    const al = albumDe(md.aberto), fotos = md.fotos[md.aberto] || [];
+    if (!fotos.length) { aviso('O álbum ainda está vazio.'); return; }
+    abrirFolha(cabFolha('Baixar o álbum inteiro', `${plural(fotos.length, '1 foto', fotos.length + ' fotos')} · ${tamanhoTxt(al.tamanho)} · qualidade original`) + `
+      <div class="esc-pub"><a class="pub-op" href="${esc(md.links[al.id] || mdPasta(al.id))}" target="_blank" rel="noopener" data-fechar-depois><span class="pub-ic">${ICONE_MD.pasta}</span><b>Baixar pelo Google Drive (recomendado)</b><small>Abre a pasta do álbum: clique em “Fazer download” e o Drive junta tudo num arquivo .zip</small></a>
+      ${fotos.length <= 40 ? `<button type="button" class="pub-op" id="bt-uma"><span class="pub-ic">${ICONE_MD.down}</span><b>Baixar uma por uma</b><small>Bom para poucas fotos. O navegador pode pedir para permitir vários downloads</small></button>` : ''}</div>`);
+    $('#bt-uma')?.addEventListener('click', () => { baixarVarios(fotos.map(a => a.id)); fecharFolha(); });
+    folha.querySelector('[data-fechar-depois]').addEventListener('click', () => setTimeout(fecharFolha, 100));
+    return;
+  }
+  const comp = t.closest('[data-md-comp]'); if (comp) { const c = agenda.find(x => x.id === comp.dataset.mdComp); if (c) { const d = dataDe(c.data); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = ''; irPara('agenda'); abrirCompromisso(c); } return; }
+  const sel = t.closest('[data-md-sel]'); if (sel) { const id = sel.dataset.mdSel; md.sel.has(id) ? md.sel.delete(id) : md.sel.add(id); desenharAlbum(); return; }
+  if (t.closest('[data-md-sel-limpar]')) { md.sel.clear(); desenharAlbum(); return; }
+  const ac = t.closest('[data-md-acao]');
+  if (ac) {
+    const ids = [...md.sel], a = ac.dataset.mdAcao;
+    if (a === 'whats') enviarWhats(ids); else if (a === 'baixar') baixarVarios(ids); else if (a === 'mover') moverArquivos(ids);
+    else if (a === 'capa') usarComoCapa(ids[0]); else if (a === 'apagar') apagarArquivos(ids);
+    return;
+  }
+  if (t.closest('[data-md-envio-fechar]')) { md.fila.forEach(x => x.url && URL.revokeObjectURL(x.url)); md.fila = []; desenharEnvio(); return; }
+  if (t.closest('[data-md-reenviar]')) { md.fila.forEach(x => { if (x.estado === 'erro' && !/20 MB/.test(x.erro)) { x.estado = 'espera'; x.erro = ''; } }); md.avisouFim = false; trabalharFila(); desenharEnvio(); return; }
+  const w = t.closest('[data-whats]'); if (w) { enviarWhats([w.dataset.whats]); return; }
+  if (t.closest('[data-parar]')) return;
+  const v = t.closest('[data-ver]');
+  if (v) { if (v.dataset.lista === 'album' && md.sel.size) { const id = v.dataset.ver; md.sel.has(id) ? md.sel.delete(id) : md.sel.add(id); desenharAlbum(); } else abrirVisualizador(v.dataset.ver, v.dataset.lista); }
+});
+// arrastar fotos para o álbum aberto (computador)
+const mdAlbumEl = $('#md-album');
+['dragenter', 'dragover'].forEach(ev => mdAlbumEl.addEventListener(ev, e => { if (md.aberto && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); mdAlbumEl.classList.add('soltando'); } }));
+['dragleave', 'drop'].forEach(ev => mdAlbumEl.addEventListener(ev, e => { if (ev === 'dragleave' && mdAlbumEl.contains(e.relatedTarget)) return; mdAlbumEl.classList.remove('soltando'); }));
+mdAlbumEl.addEventListener('drop', e => { e.preventDefault(); if (md.aberto && e.dataTransfer.files.length) subirArquivos(e.dataTransfer.files, md.aberto); });
+$('#md-arquivos-cartao').addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+$('#md-arquivos-cartao').addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) subirArquivos(e.dataTransfer.files, md.pastas.arquivos); });
+// visualizador
+$('#md-ver').addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('[data-ver-fechar]') || t.id === 'md-ver-img') { fecharVisualizador(); return; }
+  if (t.closest('#md-ver-ant')) { passarVisualizador(-1); return; }
+  if (t.closest('#md-ver-prox')) { passarVisualizador(1); return; }
+  const ac = t.closest('[data-ver-acao]'); if (!ac) return;
+  const a = mdVer.lista[mdVer.i];
+  if (ac.dataset.verAcao === 'whats') enviarWhats([a.id]);
+  else if (ac.dataset.verAcao === 'capa') usarComoCapa(a.id);
+  else if (ac.dataset.verAcao === 'renomear') renomearArquivo(a);
+  else if (ac.dataset.verAcao === 'apagar') apagarArquivos([a.id], () => { mdVer.lista = mdVer.origem === 'arquivos' ? [...md.arquivos].sort((x, y) => (y.criado || '').localeCompare(x.criado || '')) : (md.fotos[md.aberto] || []); mdVer.i = Math.min(mdVer.i, mdVer.lista.length - 1); desenharVisualizador(); });
+});
+document.addEventListener('keydown', e => {
+  if (!$('#md-ver').classList.contains('ver') || $('#esc-veu').classList.contains('ver')) return;
+  if (e.key === 'Escape') fecharVisualizador(); else if (e.key === 'ArrowLeft') passarVisualizador(-1); else if (e.key === 'ArrowRight') passarVisualizador(1);
+});
+let mdToque = null;
+$('#md-ver-img').addEventListener('touchstart', e => { mdToque = e.touches[0].clientX; }, {passive: true});
+$('#md-ver-img').addEventListener('touchend', e => { if (mdToque == null) return; const dx = e.changedTouches[0].clientX - mdToque; mdToque = null; if (Math.abs(dx) > 50) passarVisualizador(dx < 0 ? 1 : -1); });
+
+/* álbum do dia no formulário do compromisso */
+function desenharAlbumNoForm() {
+  const el = $('#ag-album'); if (!el) return;
+  const data = $('#ag-data')?.value;
+  const als = md.estado === 'ok' && data ? md.albuns.filter(a => a.data === data) : [];
+  el.hidden = !als.length;
+  el.innerHTML = als.map(a => `<button type="button" data-ag-album="${esc(a.id)}">${ICONE_MD.img}Álbum de fotos: <b>${esc(a.tema)}</b> · ${plural(+a.qtd || 0, '1 foto', (+a.qtd || 0) + ' fotos')}</button>`).join('');
+}
+$('#ag-album').addEventListener('click', e => {
+  const b = e.target.closest('[data-ag-album]'); if (!b) return;
+  $('#ag-cancelar').click(); irPara('midias'); abrirAlbum(b.dataset.agAlbum);
+});
+$('#ag-data').addEventListener('change', desenharAlbumNoForm);
 
 /* ---------- início ---------- */
 if (sessao()) abrirApp();
