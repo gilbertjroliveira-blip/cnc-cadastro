@@ -1357,7 +1357,7 @@ async function atualizarScript(btn) {
     const m = err.message;
     desenharAvisoScript(/^API_DESLIGADA/.test(m)
       ? '<span><b>Falta ligar uma chave (só uma vez):</b> abra <a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">script.google.com/home/usersettings</a>, ligue “API do Google Apps Script” e depois clique aqui de novo.</span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>'
-      : /^PERMISSAO/.test(m) ? '<span><b>Falta uma permissão:</b> abra a planilha > Extensões > Apps Script, escolha “autorizarDrive”, clique em Executar e em Permitir. Depois clique aqui de novo.</span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>'
+      : /^PERMISSAO/.test(m) ? `<span><b>Falta uma permissão:</b> abra a planilha > Extensões > Apps Script, escolha “atualizarAgora” e clique em Executar (se pedir, Permitir). <small>${esc(m.replace(/^PERMISSAO:[^(]*/, ''))}</small></span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>`
       : `<span><b>Não consegui atualizar:</b> ${esc(m)}</span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>`);
   }
 }

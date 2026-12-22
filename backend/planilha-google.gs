@@ -348,6 +348,7 @@ function midia_(acao, pedido) {
  * Editar > escolha a versão anterior > Implantar.
  * Precisa (uma vez): a chave "API do Google Apps Script" ligada em script.google.com/home/usersettings.
  * ===================================================================== */
+const IMPLANTACAO_SITE = 'AKfycbynPAVEG_qQ-QPc7fwvtLJpVIz0ZsgyG6h9Tz5c4_z83GAXZdDPlMJO4ahOXv-qhzl4'; // a implantação que o site usa (o código do endereço /exec)
 const ENDERECO_CODIGO = 'https://raw.githubusercontent.com/gilbertjroliveira-blip/cnc-cadastro/main/backend/';
 
 function api_(metodo, url, corpo) {
@@ -360,14 +361,25 @@ function api_(metodo, url, corpo) {
   if (r.getResponseCode() >= 300) {
     const msg = (j.error && j.error.message) || txt.slice(0, 200);
     if (/not enabled|has not been used|disabled|usersettings/i.test(msg)) {
-      throw new Error('API_DESLIGADA: ligue a chave "API do Google Apps Script" em script.google.com/home/usersettings');
+      throw new Error('API_DESLIGADA: ligue a chave "API do Google Apps Script" em script.google.com/home/usersettings (Google: ' + msg + ')');
     }
     if (/insufficient|scope|permission/i.test(msg)) {
-      throw new Error('PERMISSAO: abra o Apps Script, rode "autorizarDrive" e clique em Permitir');
+      throw new Error('PERMISSAO: abra o Apps Script, rode "autorizarDrive" e clique em Permitir (Google: ' + r.getResponseCode() + ' ' + metodo.toUpperCase() + ' ' + url.replace(/^.*\/projects\/[^/]+/, '') + ' – ' + msg + ')');
     }
     throw new Error('O Google respondeu: ' + msg);
   }
   return j;
+}
+
+// PLANO B: rode esta função no editor (escolha "atualizarAgora" e clique em Executar).
+// Ela baixa a versão nova do GitHub, instala e publica, sem precisar copiar e colar nada.
+function atualizarAgora() {
+  try {
+    const r = atualizarScript_('');
+    Logger.log(r.atualizado ? 'Pronto! Script atualizado e publicado na versão ' + r.versao + '.' : 'Já está na versão mais nova (' + r.versao + ').');
+  } catch (e) {
+    Logger.log('Não consegui atualizar: ' + e.message);
+  }
 }
 
 function baixarTexto_(url) {
@@ -396,7 +408,7 @@ function atualizarScript_(implantacao) {
     // qual implantação o site usa (o código do endereço /exec)
     const lista = (api_('get', base + '/deployments').deployments || [])
       .filter(d => d.deploymentConfig && d.deploymentConfig.versionNumber);
-    const alvo = lista.find(d => d.deploymentId === implantacao) || (lista.length === 1 ? lista[0] : null);
+    const alvo = lista.find(d => d.deploymentId === (implantacao || IMPLANTACAO_SITE)) || (lista.length === 1 ? lista[0] : null);
     if (!alvo) throw new Error('Não achei a implantação do site. Nada foi mudado.');
 
     const atual = api_('get', base + '/content').files || [];
