@@ -61,7 +61,7 @@ async function chamar(acao, extra = {}) {
   return j;
 }
 async function carregar() {
-  const ag = carregarAgenda();
+  const ag = Promise.all([carregarAgenda(), carregarConfigEscala()]);
   if (NUVEM) registros = (await chamar('listar')).registros;
   else { try { registros = JSON.parse(localStorage.getItem(CHAVE_DADOS)) || []; } catch { registros = []; } }
   await ag;
@@ -716,8 +716,8 @@ $('#btn-exportar').addEventListener('click', () => {
 
 /* =================== AGENDA =================== */
 const CHAVE_AGENDA = 'cnc-agenda-v1';
-const FUNCOES = ['Recepção', 'Interseção', 'Ofertório'];   // colunas da escala
-const TIPOS = ['Culto', 'Evento', 'Reunião', 'Ensaio', 'Conferência', 'Outro'];
+const FUNCOES = ['Diácono', 'Recepção', 'Intercessão', 'Ofertório', 'Mídia', 'Projeção'];   // colunas da escala
+const TIPOS = ['Culto', 'Santa Ceia', 'Evento', 'Reunião', 'Ensaio', 'Conferência', 'Outro'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 let agenda = [], agendaOk = true, agendaErro = '';
@@ -728,7 +728,20 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')
 const dataDe = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 const semestreDe = mes => mes < 6 ? 1 : 2;
 const mesesDoSemestre = () => semestreDe(agMes) === 1 ? [0, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11];
-const lerEscala = c => { try { const e = JSON.parse(c.escala || '{}'); return e && typeof e === 'object' ? e : {}; } catch { return {}; } };
+// escala de cada dia: {"Recepção": [{"id": "...", "n": "Anderson", "t": 1 (travado), "f": 1 (faltou)}], ...}
+const chaveF = t => semAcento(t).replace(/\s+/g, ' ').replace('intersecao', 'intercessao');
+const nomeFuncao = t => FUNCOES.find(f => chaveF(f) === chaveF(t)) || (chaveF(t) === chaveF('Santa Ceia') ? 'Santa Ceia' : String(t).trim());
+function lerEscala(c) {
+  let e; try { e = JSON.parse(c.escala || '{}'); } catch { e = {}; }
+  if (!e || typeof e !== 'object' || Array.isArray(e)) e = {};
+  const out = {};
+  for (const [k, v] of Object.entries(e)) {
+    const lista = Array.isArray(v) ? v : String(v || '').split(/\s*[,;\/]\s*|\s+e\s+/).filter(Boolean); // escala antiga: texto
+    const f = nomeFuncao(k);
+    out[f] = (out[f] || []).concat(lista.map(x => typeof x === 'string' ? {n: x.trim()} : {...x}).filter(x => x && x.n));
+  }
+  return out;
+}
 const cancelado = c => c.cancelado === 'Sim';
 const horario = c => c.inicio ? (c.fim ? `${c.inicio} às ${c.fim}` : `às ${c.inicio}`) : '';
 const dataLonga = d => `${['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`;
@@ -783,7 +796,7 @@ function itemAgenda(it) {
       <span class="ag-etq"><span class="selo tp-aniversario">${ICONE_BOLO} Aniversário</span></span></span></button></div>`;
   }
   const esc_ = lerEscala(it);
-  const nomes = FUNCOES.filter(f => esc_[f]).map(f => `${f}: <b>${esc(esc_[f])}</b>`).join(' · ');
+  const nomes = funcoesDo(it, esc_).filter(f => nomesDe(esc_[f]).length).map(f => `${rotuloFuncao(f)}: <b>${esc(nomesDe(esc_[f]).join(', '))}</b>`).join(' · ');
   return `<div class="ag-item ${passado ? 'passado' : ''} ${cancelado(it) ? 'cancelado' : ''}"><button type="button" class="ag-abrir" data-ag="${esc(it.id)}">${dia}
     <span class="ag-info"><span class="ag-tit">${esc(it.titulo)}</span>
       <span class="ag-det">${esc([horario(it), it.local].filter(Boolean).join(' · ') || 'Horário a definir')}</span>
@@ -795,7 +808,7 @@ function textoCompromisso(c) {
   const d = dataDe(c.data), e = lerEscala(c);
   return [`*${c.titulo}*${cancelado(c) ? ' (NÃO HAVERÁ)' : ''}`, `📅 ${dataLonga(d)}${c.inicio ? ' · ' + horario(c) : ''}`, c.local && `📍 ${c.local}`,
     c.ministerio && `Ministério: ${c.ministerio}`, c.descricao,
-    !cancelado(c) && FUNCOES.some(f => e[f]) && FUNCOES.filter(f => e[f]).map(f => `${f}: ${e[f]}`).join('\n'), '', 'CNC Church · Conectados no céu'].filter(x => x !== false && x != null && x !== undefined).join('\n');
+    !cancelado(c) && (funcoesDo(c, e).filter(f => nomesDe(e[f]).length).map(f => `${rotuloFuncao(f)}: ${nomesDe(e[f]).join(', ')}`).join('\n') || null), '', 'CNC Church · Conectados no céu'].filter(x => x !== false && x != null && x !== undefined).join('\n');
 }
 
 function desenharAgenda() {
@@ -845,169 +858,704 @@ function desenharAgenda() {
   desenharEscala();
   $$('[data-ag-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.agAba === agAba));
   $('#ag-painel-lista').hidden = agAba !== 'lista'; $('#ag-painel-escala').hidden = agAba !== 'escala';
+  $('.ag').classList.toggle('modo-escala', agAba === 'escala');
 }
 
-/* ---------- escala do mês ---------- */
-const cultosDoMes = () => itensDoMes(agAno, agMes).filter(c => !c.aniversario && (c.tipo === 'Culto' || cancelado(c) || Object.values(lerEscala(c)).some(Boolean)));
-const rotuloDia = c => { const d = dataDe(c.data); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} - ${SEMANA[d.getDay()].toUpperCase()}`; };
+/* =================== ESCALA DO MÊS =================== */
+const CEIA = 'Santa Ceia';
+const TIPOS_ESCALA = ['Culto', CEIA];
+const DIAS_NOME = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const DIA_REST = {'só quinta': 4, 'só domingo': 0};
+const ICONE_TRAVA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const ICONE_ALERTA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 1.5 21h21L12 2.5zm-1 6.5h2v6h-2V9zm0 8h2v2h-2v-2z"/></svg>';
 const horaCulto = c => c.inicio ? c.inicio.replace(':00', 'h').replace(':', 'h') : '';
+const SETA_E = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const SETA_D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+
+const chaveP = x => x.id || 'n:' + semAcento(x.n);
+const pessoasAtivas = l => (l || []).filter(x => !x.f);
+const membroDe = x => (x && x.id && registros.find(r => r.id === x.id)) || null;
+function nomeCurto(r) {
+  const p = (r.nome || '').trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return '';
+  const xara = registros.some(o => o !== r && semAcento((o.nome || '').trim().split(/\s+/)[0]) === semAcento(p[0]));
+  return xara ? [p[0], p.slice(1).find(w => w.length > 2) || p[1]].filter(Boolean).join(' ') : p[0];
+}
+const nomeDe = x => { const m = membroDe(x); return m ? nomeCurto(m) : x.n; };
+const diaCurto = data => { const d = dataDe(data); return d ? `${SEMANA[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` : ''; };
+const dataCurta = s => { const d = new Date(s); return isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const naEscala = c => !c.aniversario && c.naEscala !== 'Não' && (c.naEscala === 'Sim' || TIPOS_ESCALA.includes(c.tipo) || Object.values(lerEscala(c)).some(l => l.length));
+const funcoesDo = (c, e = lerEscala(c)) => [...FUNCOES, ...(c.tipo === CEIA ? [CEIA] : []),
+  ...Object.keys(e).filter(k => !FUNCOES.includes(k) && !(k === CEIA && c.tipo === CEIA))];
+const itensEscala = () => itensDoMes(agAno, agMes).filter(naEscala);
+const chaveMes = () => `${agAno}-${String(agMes + 1).padStart(2, '0')}`;
+const nomesDe = l => pessoasAtivas(l).map(nomeDe);
+
+// restrição de dia vinda da ficha do membro ("Recepção: só domingo")
+function foraDoDia(r, f, data) {
+  const d = dataDe(data); if (!r || !d) return '';
+  const v = Object.entries(lerRestricoes(r.restricoes)).find(([k]) => chaveF(k) === chaveF(f))?.[1];
+  return v && v in DIA_REST && d.getDay() !== DIA_REST[v] ? v : '';
+}
+// quem pode fazer cada função: as escalas marcadas na ficha; diácono e Santa Ceia também pelo cargo
+function fazFuncao(r, f) {
+  const k = chaveF(f);
+  if (r.servindoCNC === 'Sim' && separarAreas(r.servindoQual).some(a => chaveF(a) === k)) return true;
+  if (k === 'diacono') return r.cargo === 'Sim' && /diacon/.test(semAcento(r.cargoQual));
+  if (k === chaveF(CEIA)) return r.cargo === 'Sim' && !!(r.cargoQual || '').trim();
+  return false;
+}
+function cargaDoMes(itens) {
+  const m = {};
+  for (const c of itens) if (!cancelado(c)) for (const l of Object.values(lerEscala(c))) for (const x of pessoasAtivas(l)) m[chaveP(x)] = (m[chaveP(x)] || 0) + 1;
+  return m;
+}
+const escalaTexto = e => {
+  const limpo = {};
+  for (const [f, l] of Object.entries(e)) {
+    if (!l.length && FUNCOES.includes(f)) continue;
+    limpo[f] = l.map(x => Object.assign({n: x.n}, x.id ? {id: x.id} : {}, x.t ? {t: 1} : {}, x.f ? {f: 1} : {}));
+  }
+  return Object.keys(limpo).length ? JSON.stringify(limpo) : '';
+};
+
+/* ---------- configuração da escala (aba "Escala" da planilha) ---------- */
+const CHAVE_ESC_CFG = 'cnc-escala-cfg';
+const FIXOS_PADRAO = [
+  {id: 'qui', titulo: 'Culto', tipo: 'Culto', regra: 'semanal', dia: 4, semana: 1, inicio: '', ativo: true},
+  {id: 'dom', titulo: 'Culto', tipo: 'Culto', regra: 'semanal', dia: 0, semana: 1, inicio: '', ativo: true},
+  {id: 'ceia', titulo: 'Culto de Santa Ceia', tipo: CEIA, regra: 'mensal', dia: 0, semana: 2, inicio: '', ativo: true}];
+const QTD_PADRAO = {'Diácono': 1, 'Recepção': 2, 'Intercessão': 1, 'Ofertório': 1, 'Mídia': 1, 'Projeção': 1, [CEIA]: 2};
+let escCfg = {fixos: null, quantidades: null, pub: {}};
+const fixos = () => escCfg.fixos || FIXOS_PADRAO;
+const qtdDe = f => {const q = escCfg.quantidades || {}; return q[f] ?? QTD_PADRAO[f] ?? 1;};
+async function carregarConfigEscala() {
+  let regs = [];
+  if (NUVEM) { try { regs = (await chamar('colecaoListar', {colecao: 'Escala'})).registros || []; } catch { regs = []; } }
+  else { try { regs = JSON.parse(localStorage.getItem(CHAVE_ESC_CFG)) || []; } catch { regs = []; } }
+  escCfg = {fixos: null, quantidades: null, pub: {}};
+  for (const r of regs) {
+    try {
+      if (r.id === 'fixos') escCfg.fixos = JSON.parse(r.dados);
+      else if (r.id === 'quantidades') escCfg.quantidades = JSON.parse(r.dados);
+      else if (String(r.id).startsWith('pub-')) escCfg.pub[r.id.slice(4)] = r.atualizadoEm || r.publicadoEm;
+    } catch {}
+  }
+}
+async function salvarConfigEscala(reg) {
+  if (NUVEM) return (await chamar('colecaoSalvar', {colecao: 'Escala', registro: reg})).registro;
+  let regs = []; try { regs = JSON.parse(localStorage.getItem(CHAVE_ESC_CFG)) || []; } catch {}
+  reg = {...reg, atualizadoEm: new Date().toISOString()};
+  const i = regs.findIndex(r => r.id === reg.id); i >= 0 ? regs[i] = reg : regs.push(reg);
+  localStorage.setItem(CHAVE_ESC_CFG, JSON.stringify(regs));
+  return reg;
+}
+function statusMes(itens) {
+  const pub = escCfg.pub[chaveMes()];
+  if (!pub) return ['rascunho', 'Rascunho · ainda não publicada'];
+  return itens.some(c => (c.atualizadoEm || '') > pub) ? ['alterada', 'Alterada depois de publicar'] : ['publicada', 'Publicada em ' + dataCurta(pub)];
+}
+
+/* ---------- salvar sem travar a tela: cada dia é gravado logo depois da mudança ---------- */
+const esperas = {}, filas = {}, emVoo = new Set();
+function indicadorSalvando() {
+  const n = Object.keys(esperas).length + emVoo.size, el = $('#esc-salvando');
+  if (el) { el.textContent = n ? 'Salvando…' : ''; el.classList.toggle('ver', !!n); }
+}
+function salvarDia(c) {
+  const p = (filas[c.id] || Promise.resolve()).then(async () => {
+    try {
+      if (NUVEM) { const salvo = (await chamar('agendaSalvar', {compromisso: {...c}})).compromisso; c.atualizadoEm = salvo.atualizadoEm; }
+      else await salvarCompromisso(c);
+    } catch (err) { aviso('Não foi possível salvar a escala: ' + err.message, true); }
+  });
+  filas[c.id] = p; emVoo.add(p); indicadorSalvando();
+  p.finally(() => { emVoo.delete(p); if (filas[c.id] === p) delete filas[c.id]; indicadorSalvando(); desenharStatus(); });
+  return p;
+}
+function gravarEscala(c, e) {
+  c.escala = escalaTexto(e);
+  c.atualizadoEm = new Date().toISOString();
+  clearTimeout(esperas[c.id]);
+  esperas[c.id] = setTimeout(() => { delete esperas[c.id]; salvarDia(c); }, 700);
+  indicadorSalvando();
+}
+async function esperarSalvamentos() {
+  for (const id of Object.keys(esperas)) { clearTimeout(esperas[id]); delete esperas[id]; const c = agenda.find(x => x.id === id); if (c) salvarDia(c); }
+  await Promise.all([...emVoo]);
+}
+async function emLotes(lista, fn, n = 3) {
+  let i = 0;
+  const trabalhar = async () => { while (i < lista.length) { const k = i++; await fn(lista[k], k); } };
+  await Promise.all(Array.from({length: Math.min(n, lista.length)}, trabalhar));
+}
+
+/* ---------- desenho da escala ---------- */
+function chipPessoa(c, f, x, i) {
+  const fora = !x.f && foraDoDia(membroDe(x), f, c.data);
+  const cls = x.f ? 'falta' : fora ? 'alerta' : x.t ? 'trava' : '';
+  const dica = x.f ? 'Faltou neste dia' : fora ? `Faz ${f} ${fora}` : x.t ? 'Travado: o aleatório não muda' : 'Clique para trocar ou substituir';
+  return `<span class="esc-p ${cls}" data-i="${i}"><button type="button" class="esc-nome" data-pessoa title="${esc(dica)}">${x.t && !x.f ? ICONE_TRAVA : ''}${fora ? ICONE_ALERTA : ''}${esc(nomeDe(x))}</button><button type="button" class="esc-x" data-tirar aria-label="Tirar ${esc(nomeDe(x))}">&times;</button></span>`;
+}
+const rotuloFuncao = f => f === CEIA ? 'Servir a Santa Ceia' : f;
+function celulaEscala(c, e, f) {
+  return `<div class="esc-cel" data-item="${esc(c.id || '')}" data-func="${esc(f)}"><span class="esc-rot">${esc(rotuloFuncao(f))}</span><div class="esc-nomes">${
+    (e[f] || []).map((x, i) => chipPessoa(c, f, x, i)).join('')}<button type="button" class="esc-mais" data-mais aria-label="Adicionar em ${esc(f)}" title="Adicionar pessoa">+</button></div></div>`;
+}
+function etiquetaDia(c) {
+  if (cancelado(c)) return '<span class="esc-tag sem">Não haverá culto</span>';
+  if (c.tipo === CEIA) return `<span class="esc-tag ceia">Santa Ceia${c.fixo ? ' · fixo' : ''}</span>`;
+  if (!TIPOS_ESCALA.includes(c.tipo)) return `<span class="esc-tag evento">${esc(c.tipo === 'Evento' || !c.tipo ? 'Evento especial' : c.tipo)}</span>`;
+  return '';
+}
+function linhaEscala(c) {
+  const e = lerEscala(c), d = dataDe(c.data);
+  const cls = cancelado(c) ? 'sem' : c.tipo === CEIA ? 'ceia' : TIPOS_ESCALA.includes(c.tipo) ? '' : 'evento';
+  const quando = `<button type="button" class="esc-quando" data-esc-dia="${esc(c.id)}" title="Editar este dia"><span class="ag-dia"><b>${d.getDate()}</b><small>${SEMANA[d.getDay()]}</small></span>
+    <span class="esc-q"><b>${esc(c.titulo)}</b><small>${esc([horario(c), c.local].filter(Boolean).join(' · ') || 'Horário a definir')}</small>${etiquetaDia(c)}</span></button>`;
+  if (cancelado(c)) return `<div class="esc-linha sem">${quando}<div class="esc-cancel">Não haverá culto neste dia</div></div>`;
+  const extras = funcoesDo(c, e).filter(f => !FUNCOES.includes(f));
+  return `<div class="esc-linha ${cls}">${quando}${FUNCOES.map(f => celulaEscala(c, e, f)).join('')}${
+    extras.map(f => `<div class="esc-extra"><span class="esc-extra-rot">${esc(rotuloFuncao(f))}<small>só neste dia</small></span>${celulaEscala(c, e, f)}</div>`).join('')}</div>`;
+}
+function desenharStatus() {
+  const el = $('#esc-status'); if (!el) return;
+  const [st, txt] = statusMes(itensEscala());
+  el.className = 'esc-status ' + st; el.textContent = txt;
+}
 function desenharEscala() {
-  const cultos = cultosDoMes();
-  $('#ag-escala-tit').textContent = `Escala de ${MESES[agMes].toLowerCase()} de ${agAno}`;
-  $('#ag-escala').innerHTML = cultos.length ? `<table class="escala"><thead><tr><th>Culto</th>${FUNCOES.map(f => `<th>${f}</th>`).join('')}</tr></thead><tbody>
-    ${cultos.map(c => { const e = lerEscala(c), d = dataDe(c.data); return `<tr data-ag="${esc(c.id)}" title="${esc(c.titulo)} · ${rotuloDia(c)}">
-      <th><span class="esc-quando"><span class="ag-dia"><b>${d.getDate()}</b><small>${SEMANA[d.getDay()]}</small></span>${horaCulto(c) ? `<span class="esc-hora">${horaCulto(c)}</span>` : ''}</span></th>${cancelado(c)
-      ? `<td colspan="${FUNCOES.length}" class="cancel">Não haverá culto</td>` : FUNCOES.map(f => `<td class="${e[f] ? '' : 'vago'}" data-funcao="${f}">${e[f] ? esc(e[f]) : '—'}</td>`).join('')}</tr>`; }).join('')}
-    </tbody></table>` : `<div class="vazio">Nenhum culto marcado em ${MESES[agMes].toLowerCase()}.${agendaOk ? ' <a href="#" data-ag-novo-culto="1" style="color:var(--azul);font-weight:800">Adicionar culto</a>' : ''}</div>`;
-  $$('.ag-escala-botoes button').forEach(b => b.disabled = !cultos.length);
+  const itens = itensEscala();
+  $('#esc-mes-nome').textContent = `${MESES[agMes]} ${agAno}`;
+  desenharStatus(); indicadorSalvando();
+  $('#esc-publicar').disabled = !itens.length; $('#esc-sortear').disabled = !itens.length;
+  $('#ag-escala').innerHTML = itens.length
+    ? `<div class="esc-cabeca"><span>Culto</span>${FUNCOES.map(f => `<span>${f}</span>`).join('')}</div>${itens.map(linhaEscala).join('')}`
+    : `<div class="vazio esc-vazio"><b>Nenhum culto em ${MESES[agMes].toLowerCase()} ainda.</b><br>Clique em <b>Montar mês</b> para criar as quintas, os domingos e a Santa Ceia de uma vez.</div>`;
+  $('#esc-legenda').hidden = !itens.length;
+  // quantas vezes cada um serve no mês
+  const carga = cargaDoMes(itens);
+  const gente = registros.filter(r => carga[r.id] || [...FUNCOES, CEIA].some(f => fazFuncao(r, f)))
+    .map(r => [nomeCurto(r), carga[r.id] || 0]);
+  for (const c of itens) for (const l of Object.values(lerEscala(c))) for (const x of pessoasAtivas(l)) if (!x.id && !gente.some(g => g[0] === x.n)) gente.push([x.n, carga[chaveP(x)] || 0]);
+  gente.sort((a, b) => b[1] - a[1] || semAcento(a[0]).localeCompare(semAcento(b[0])));
+  const max = Math.max(1, ...gente.map(g => g[1]));
+  $('#esc-carga').hidden = !itens.length || !gente.length;
+  $('#esc-carga').innerHTML = `<h4>Quantas vezes cada um serve em ${MESES[agMes].toLowerCase()}</h4><p>Ajuda a não sobrecarregar ninguém. O aleatório já divide por igual.</p><div class="esc-barras">${
+    gente.map(([n, q]) => `<div class="esc-barra"><span>${esc(n)}</span><div><i style="width:${q / max * 100}%"></i></div><b>${q}</b></div>`).join('')}</div>`;
 }
-// desenha a escala numa imagem, com o mesmo visual do site (topo azul-marinho e cartão branco)
-async function imagemEscala() {
-  const cultos = cultosDoMes();
-  try { await Promise.all(['900 56px', '800 22px', '700 18px', '600 18px'].map(f => document.fonts.load(f + ' Montserrat'))); } catch {}
-  const L = 1200, M = 40, P = 34, topoH = 300, cartaoY = 236, linha = 84, folga = 12, col0 = 190, cab = 58;
-  const cartaoH = P + cab + cultos.length * (linha + folga) - folga + P;
-  const A = cartaoY + cartaoH + 96;
-  const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
-  const g = cv.getContext('2d');
-  const MARINHO = '#0E1F4D', AZUL = '#1D4EBA', AZUL2 = '#2B6FE0', SUAVE = '#55627E', CLARO = '#9DB8EE';
-  const ret = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  const fonte = (peso, tam, esp = 0) => { g.font = `${peso} ${tam}px Montserrat, sans-serif`; if ('letterSpacing' in g) g.letterSpacing = esp + 'px'; };
-  // diminui a letra até caber; se ainda não couber, quebra em duas linhas
-  const texto = (t, x, y, w, peso = 800, tam = 22) => {
-    let s = tam; fonte(peso, s);
-    while (g.measureText(t).width > w - 20 && s > 16) fonte(peso, --s);
-    if (g.measureText(t).width <= w - 20 || !t.includes(' ')) { g.fillText(t, x, y); return; }
-    const p = t.split(' '); let corte = 1, melhor = Infinity;
-    for (let i = 1; i < p.length; i++) { const m = Math.max(g.measureText(p.slice(0, i).join(' ')).width, g.measureText(p.slice(i).join(' ')).width); if (m < melhor) { melhor = m; corte = i; } }
-    const l1 = p.slice(0, corte).join(' '), l2 = p.slice(corte).join(' ');
-    s = Math.min(s, 19); fonte(peso, s);
-    while (Math.max(g.measureText(l1).width, g.measureText(l2).width) > w - 20 && s > 11) fonte(peso, --s);
-    g.fillText(l1, x, y - s * .62); g.fillText(l2, x, y + s * .62);
+
+/* ---------- folha (janela pequena) usada pelas escolhas da escala ---------- */
+const folha = $('#esc-folha');
+let aoFecharFolha = null;
+function abrirFolha(html, aoFechar) { folha.innerHTML = html; aoFecharFolha = aoFechar || null; $('#esc-veu').classList.add('ver'); }
+function fecharFolha() { $('#esc-veu').classList.remove('ver'); folha.innerHTML = ''; const f = aoFecharFolha; aoFecharFolha = null; if (f) f(); }
+$('#esc-veu').addEventListener('click', e => { if (e.target.id === 'esc-veu' || e.target.closest('[data-fechar]')) fecharFolha(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#esc-veu').classList.contains('ver')) { e.stopImmediatePropagation(); fecharFolha(); } }, true);
+const cabFolha = (tit, sub) => `<div class="esc-folha-cab"><div><h3>${tit}</h3>${sub ? `<p>${sub}</p>` : ''}</div><button type="button" class="ag-fechar" data-fechar aria-label="Fechar">&times;</button></div>`;
+
+/* ---------- escolher pessoa (adicionar ou substituir) ---------- */
+let sel = null;
+function abrirSeletor(o) {
+  sel = {busca: '', todos: false, confirmar: null, faltou: true, ...o};
+  const x = sel.subst != null ? sel.e[sel.func][sel.subst] : null;
+  abrirFolha(cabFolha(x ? `Substituir ${esc(nomeDe(x))}` : `+ ${esc(rotuloFuncao(sel.func))}`, `${esc(sel.func)} · ${diaCurto(sel.c.data)}. ${x ? 'Escolha quem vai no lugar.' : 'Clique para adicionar. Pode colocar mais de um.'}`)
+    + (x ? `<label class="esc-check"><input type="checkbox" id="sel-faltou" checked> Marcar que ${esc(nomeDe(x))} faltou</label>` : '')
+    + `<div class="esc-busca"><input type="search" id="sel-busca" placeholder="Digite um nome…" autocomplete="off" enterkeyhint="done"></div><div class="sel-lista" id="sel-lista"></div>`);
+  $('#sel-busca').addEventListener('input', ev => { sel.busca = ev.target.value; sel.confirmar = null; listaSeletor(); });
+  $('#sel-busca').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('#sel-lista [data-sel]:not([disabled]), #sel-lista [data-sel-livre]')?.click(); } });
+  if (x) $('#sel-faltou').addEventListener('change', ev => { sel.faltou = ev.target.checked; });
+  listaSeletor();
+  if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#sel-busca')?.focus(), 30);
+}
+function listaSeletor() {
+  const {c, e, func} = sel, carga = cargaDoMes(itensEscala());
+  const ja = new Set(pessoasAtivas(e[func]).map(chaveP));
+  const outras = r => Object.entries(e).filter(([f, l]) => f !== func && pessoasAtivas(l).some(x => x.id === r.id)).map(([f]) => f);
+  const b = semAcento(sel.busca);
+  let pool = b ? registros.filter(r => semAcento(r.nome).includes(b)) : registros.filter(r => sel.todos || fazFuncao(r, func));
+  pool = pool.map(r => ({r, k: carga[r.id] || 0, fora: foraDoDia(r, func, c.data), ja: ja.has(r.id), outras: outras(r), faz: fazFuncao(r, func)}))
+    .sort((a, z) => (a.ja - z.ja) || (!!a.fora - !!z.fora) || (z.faz - a.faz) || a.k - z.k || semAcento(a.r.nome).localeCompare(semAcento(z.r.nome)));
+  const conf = sel.confirmar && registros.find(r => r.id === sel.confirmar);
+  let html = conf ? `<div class="esc-aviso">${ICONE_ALERTA}<div><b>${esc(nomeCurto(conf))}</b> faz ${esc(func)} <b>${({'só quinta': 'só às quintas', 'só domingo': 'só aos domingos'})[foraDoDia(conf, func, c.data)] || ''}</b>. Este dia é ${DIAS_NOME[dataDe(c.data).getDay()]}.
+    <div class="esc-aviso-bot"><button type="button" class="pilula peq" data-sel-mesmo>Colocar mesmo assim</button><button type="button" class="pilula claro peq" data-sel-voltar>Escolher outra pessoa</button></div></div></div>` : '';
+  html += pool.map(({r, k, fora, ja: j, outras: o, faz}) => {
+    const info = j ? 'já está nesta função' : fora ? `faz ${func} ${fora}` : !faz ? 'não marcou esta escala' : o.length ? `já na ${o.join(', ')}` : `${k}× no mês`;
+    return `<button type="button" class="sel-op ${j || fora ? 'off' : ''}" data-sel="${esc(r.id)}" ${j ? 'disabled' : ''}><span class="sel-av">${avatarHtml(r)}</span><span class="sel-nome">${esc(nomeCurto(r))}<small>${esc((r.nome || '').trim())}</small></span><small class="sel-info ${fora || !faz ? 'ruim' : ''}">${esc(info)}</small></button>`;
+  }).join('');
+  if (b && !registros.some(r => semAcento(r.nome) === b)) html += `<button type="button" class="sel-op sel-livre" data-sel-livre><span class="sel-av">+</span><span class="sel-nome">Adicionar “${esc(sel.busca.trim())}”<small>quem não tem ficha (ex.: visitante)</small></span></button>`;
+  if (!pool.length && !b) html += `<div class="vazio">Ninguém marcou “${esc(func)}” na ficha ainda.</div>`;
+  if (!b && !sel.todos) html += `<button type="button" class="sel-todos" data-sel-todos>Mostrar todos os membros</button>`;
+  $('#sel-lista').innerHTML = html;
+}
+function colocarPessoa(x) {
+  const l = (sel.e[sel.func] ||= []);
+  if (sel.subst != null) {
+    const velho = l[sel.subst];
+    if (sel.faltou) { velho.f = 1; delete velho.t; l.splice(sel.subst + 1, 0, x); } else l.splice(sel.subst, 1, x);
+  } else l.push(x);
+  sel.aoMudar();
+  if (sel.subst != null) { fecharFolha(); return; }
+  sel.busca = ''; sel.confirmar = null; $('#sel-busca').value = ''; listaSeletor();
+}
+folha.addEventListener('click', ev => {
+  if (!sel || !$('#sel-lista')) return;
+  const t = ev.target;
+  if (t.closest('[data-sel-todos]')) { sel.todos = true; listaSeletor(); return; }
+  if (t.closest('[data-sel-voltar]')) { sel.confirmar = null; listaSeletor(); return; }
+  if (t.closest('[data-sel-mesmo]')) { const r = registros.find(x => x.id === sel.confirmar); if (r) colocarPessoa({id: r.id, n: nomeCurto(r)}); return; }
+  if (t.closest('[data-sel-livre]')) { const n = sel.busca.trim().replace(/\s+/g, ' '); if (n) colocarPessoa({n}); return; }
+  const b = t.closest('[data-sel]'); if (!b || b.disabled) return;
+  const r = registros.find(x => x.id === b.dataset.sel); if (!r) return;
+  if (foraDoDia(r, sel.func, sel.c.data)) { sel.confirmar = r.id; listaSeletor(); $('#sel-lista').scrollTop = 0; return; }
+  colocarPessoa({id: r.id, n: nomeCurto(r)});
+});
+
+/* ---------- o que fazer com uma pessoa já escalada ---------- */
+function linkAviso(c, f, x) {
+  const m = membroDe(x); let tel = (m?.telefone || '').replace(/\D/g, '');
+  if (!tel) return '';
+  if (tel.length <= 11) tel = '55' + tel;
+  const texto = `Olá, ${nomeDe(x)}! Você está na escala de *${rotuloFuncao(f)}* no ${c.titulo || 'culto'} de ${DIAS_NOME[dataDe(c.data).getDay()]}, ${dataLonga(dataDe(c.data)).split(', ')[1]}${c.inicio ? ' às ' + horaCulto(c) : ''}. Deus abençoe! 🙏\nCNC Church`;
+  return `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
+}
+function abrirAcoesPessoa(c, e, f, i, aoMudar) {
+  const x = e[f][i], wa = linkAviso(c, f, x);
+  abrirFolha(cabFolha(esc(nomeDe(x)), `${esc(rotuloFuncao(f))} · ${diaCurto(c.data)}${x.f ? ' · <b style="color:var(--vermelho)">faltou</b>' : ''}`)
+    + `<div class="esc-acoes-pessoa">
+      <button type="button" class="pilula peq" data-ac="subst">Substituir</button>
+      ${x.f ? '<button type="button" class="pilula claro peq" data-ac="volta">Não faltou</button>' : `<button type="button" class="pilula claro peq" data-ac="trava">${ICONE_TRAVA}${x.t ? 'Destravar' : 'Travar'}</button>`}
+      <button type="button" class="pilula perigo peq" data-ac="tirar">Tirar da escala</button>
+      ${wa ? `<a class="pilula claro peq esc-wa" href="${wa}" target="_blank" rel="noopener">${ICONE_WHATS}Avisar no WhatsApp</a>` : ''}</div>
+      <p class="esc-dica">Travado: o botão <b>Gerar aleatório</b> não muda esta pessoa.</p>`);
+  folha.querySelectorAll('[data-ac]').forEach(b => b.addEventListener('click', () => {
+    const ac = b.dataset.ac;
+    if (ac === 'subst') { abrirSeletor({c, e, func: f, subst: i, aoMudar}); return; }
+    if (ac === 'trava') x.t ? delete x.t : x.t = 1;
+    if (ac === 'volta') delete x.f;
+    if (ac === 'tirar') e[f].splice(i, 1);
+    aoMudar(); fecharFolha();
+  }));
+}
+
+/* ---------- cliques na escala do mês ---------- */
+function acaoNaCelula(ev, achar, aoMudarDe) {
+  const cel = ev.target.closest('.esc-cel'); if (!cel) return false;
+  const {c, e} = achar(cel), f = cel.dataset.func, aoMudar = aoMudarDe(c, e);
+  if (!c) return true;
+  if (ev.target.closest('[data-mais]')) { abrirSeletor({c, e, func: f, aoMudar}); return true; }
+  const p = ev.target.closest('.esc-p'); if (!p) return true;
+  const i = +p.dataset.i;
+  if (ev.target.closest('[data-tirar]')) { e[f].splice(i, 1); aoMudar(); return true; }
+  if (ev.target.closest('[data-pessoa]')) abrirAcoesPessoa(c, e, f, i, aoMudar);
+  return true;
+}
+$('#ag-escala').addEventListener('click', ev => {
+  const dia = ev.target.closest('[data-esc-dia]');
+  if (dia) { const c = agenda.find(x => x.id === dia.dataset.escDia); if (c) abrirCompromisso(c); return; }
+  acaoNaCelula(ev, cel => { const c = agenda.find(x => x.id === cel.dataset.item); return {c, e: c ? lerEscala(c) : {}}; },
+    (c, e) => () => { gravarEscala(c, e); desenharEscala(); });
+});
+$$('[data-esc-mes]').forEach(b => b.addEventListener('click', () => mudarMes(+b.dataset.escMes)));
+$('#esc-evento').addEventListener('click', () => abrirCompromisso({tipoPadrao: 'Evento', naEscala: 'Sim', data: iso(new Date(agAno, agMes, Math.min(Math.max(new Date().getDate(), 1), 28)))}));
+
+/* ---------- montar o mês com os eventos fixos ---------- */
+function datasDoFixo(f, ano, mes) {
+  const dias = [], ult = new Date(ano, mes + 1, 0).getDate();
+  for (let d = 1; d <= ult; d++) { const dt = new Date(ano, mes, d); if (dt.getDay() === +f.dia) dias.push(dt); }
+  if (f.regra === 'semanal') return dias.map(iso);
+  const alvo = +f.semana === 5 ? dias[dias.length - 1] : dias[+f.semana - 1];
+  return alvo ? [iso(alvo)] : [];
+}
+$('#esc-montar').addEventListener('click', async () => {
+  if (!agendaOk) { aviso('Para guardar a escala, atualize o script da planilha.', true); return; }
+  const porData = {};
+  for (const f of fixos().filter(f => f.ativo)) for (const d of datasDoFixo(f, agAno, agMes)) (porData[d] ||= []).push(f);
+  const existentes = itensEscala(), novos = [];
+  for (const [d, fs] of Object.entries(porData).sort()) {
+    if (existentes.some(c => c.data === d)) continue;
+    const mensais = fs.filter(f => f.regra === 'mensal');
+    for (const f of mensais.length ? mensais : fs) novos.push({titulo: f.titulo || 'Culto', data: d, inicio: f.inicio || '', tipo: f.tipo || 'Culto', naEscala: 'Sim', fixo: f.id, escala: '', cancelado: ''});
+  }
+  if (!novos.length) { aviso(Object.keys(porData).length ? `${MESES[agMes]} já está montado. Os dias que faltarem você coloca em “+ Evento / dia especial”.` : 'Nenhum evento fixo ligado. Abra “Eventos fixos”.'); return; }
+  const btn = $('#esc-montar'); carregando(btn, true);
+  let feitos = 0;
+  try {
+    await emLotes(novos, async c => { await salvarCompromisso(c); feitos++; });
+    aviso(`${MESES[agMes]} montado: ${plural(novos.length, '1 dia criado', novos.length + ' dias criados')}.`);
+  } catch (err) { aviso(`Parei no meio (${feitos} de ${novos.length}): ${err.message}. Clique de novo para completar.`, true); }
+  finally { carregando(btn, false); desenharAgenda(); desenharProximos(); }
+});
+
+/* ---------- gerar aleatório ---------- */
+function sortearEscala(modo, qtd) {
+  const itens = itensEscala().filter(c => !cancelado(c)).sort(ordemAg);
+  const es = itens.map(c => [c, lerEscala(c), c.escala || '']);
+  if (modo === 'refazer') for (const [, e] of es) for (const f of Object.keys(e)) e[f] = e[f].filter(x => x.t && !x.f);
+  const carga = {};
+  for (const [, e] of es) for (const l of Object.values(e)) for (const x of pessoasAtivas(l)) carga[chaveP(x)] = (carga[chaveP(x)] || 0) + 1;
+  let vagas = 0, mudou = 0;
+  for (const [c, e, antes] of es) {
+    const noDia = {};
+    for (const l of Object.values(e)) for (const x of pessoasAtivas(l)) noDia[chaveP(x)] = (noDia[chaveP(x)] || 0) + 1;
+    for (const f of funcoesDo(c, e)) {
+      const l = (e[f] ||= []);
+      let falta = (qtd[f] ?? 1) - pessoasAtivas(l).length;
+      while (falta > 0) {
+        const cands = registros.filter(r => fazFuncao(r, f) && !foraDoDia(r, f, c.data) && !l.some(x => x.id === r.id));
+        if (!cands.length) { vagas += falta; break; }
+        const nota = r => (noDia[r.id] || 0) * 100 + (carga[r.id] || 0) * 10 + Math.random() * 9;
+        const r = cands.map(r => [r, nota(r)]).sort((a, b) => a[1] - b[1])[0][0];
+        l.push({id: r.id, n: nomeCurto(r)});
+        noDia[r.id] = (noDia[r.id] || 0) + 1; carga[r.id] = (carga[r.id] || 0) + 1; falta--;
+      }
+    }
+    if (escalaTexto(e) !== antes) { gravarEscala(c, e); mudou++; }
+  }
+  return {vagas, mudou};
+}
+$('#esc-sortear').addEventListener('click', () => {
+  const qtd = Object.fromEntries([...FUNCOES, CEIA].map(f => [f, qtdDe(f)]));
+  let modo = 'vagas';
+  const desenhar = () => {
+    folha.querySelector('#al-corpo').innerHTML = `
+      <span class="fc-rot">O que sortear</span>
+      <div class="esc-pilulas">${[['vagas', 'Só as vagas'], ['refazer', 'Refazer o mês (menos os travados)']].map(([v, t]) => `<button type="button" class="${modo === v ? 'on' : ''}" data-modo="${v}">${t}</button>`).join('')}</div>
+      <span class="fc-rot">Quantas pessoas por escala</span>
+      <div class="esc-qtds">${[...FUNCOES, CEIA].map(f => `<div class="esc-qtd"><span>${esc(rotuloFuncao(f))}</span><div><button type="button" data-qtd="${esc(f)}" data-d="-1" aria-label="Menos">−</button><b>${qtd[f]}</b><button type="button" data-qtd="${esc(f)}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')}</div>
+      <ul class="esc-regras"><li>Só quem marcou a escala na ficha (diácono e Santa Ceia também pelo cargo)</li><li>Respeita “só quinta” e “só domingo”</li><li>Divide por igual entre todos</li><li>Não mexe nos travados</li><li>Evita a mesma pessoa em muitas funções no mesmo dia</li></ul>`;
   };
-  // fundo e topo azul-marinho com arcos, como o topo das páginas
-  g.fillStyle = '#EEF2F9'; g.fillRect(0, 0, L, A);
-  g.save(); ret(0, -60, L, topoH + 60, 48); g.clip();
-  const gr = g.createLinearGradient(0, 0, L * .6, topoH * 1.6); gr.addColorStop(0, '#13296A'); gr.addColorStop(.62, MARINHO); gr.addColorStop(1, '#0A1738');
-  g.fillStyle = gr; g.fillRect(0, 0, L, topoH);
-  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1.2;
-  for (let r = 110; r < 460; r += 16) { g.beginPath(); g.arc(L + 40, topoH + 60, r, 0, Math.PI * 2); g.stroke(); }
-  g.restore();
-  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo-cnc.png'; });
-  if (logo) { // logo em branco
-    const h = 70, w = Math.round(logo.naturalWidth / logo.naturalHeight * h);
-    const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d');
-    g2.drawImage(logo, 0, 0, w, h); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#fff'; g2.fillRect(0, 0, w, h);
-    g.drawImage(c2, M + 10, 36);
-  }
-  g.textBaseline = 'middle'; g.textAlign = 'left';
-  fonte(800, 15, 5); g.fillStyle = CLARO; g.fillText('ESCALA DO MÊS', M + 10, 140);
-  fonte(900, 56); g.fillStyle = '#fff'; const mesTxt = MESES[agMes] + ' '; g.fillText(mesTxt, M + 8, 190);
-  const wm = g.measureText(mesTxt).width; g.fillStyle = CLARO; g.fillText(String(agAno), M + 8 + wm, 190);
-  // cartão branco
-  g.save(); g.shadowColor = 'rgba(14,31,77,.22)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
-  ret(M, cartaoY, L - M * 2, cartaoH, 32); g.fillStyle = '#fff'; g.fill(); g.restore();
-  const x0 = M + P, larg = (L - M * 2 - P * 2 - col0) / FUNCOES.length;
-  g.textAlign = 'center'; fonte(800, 15, 2); g.fillStyle = SUAVE;
-  g.textAlign = 'left'; g.fillText('CULTO', x0 + 4, cartaoY + P + 18); g.textAlign = 'center';
-  FUNCOES.forEach((f, i) => { g.fillStyle = AZUL; fonte(800, 15, 2); g.fillText(f.toUpperCase(), x0 + col0 + larg * i + larg / 2, cartaoY + P + 18); });
-  if ('letterSpacing' in g) g.letterSpacing = '0px';
-  let y = cartaoY + P + cab;
-  for (const c of cultos) {
-    const e = lerEscala(c), d = dataDe(c.data);
-    // selo da data igual ao da agenda
-    const gd = g.createLinearGradient(x0, y, x0 + 66, y + linha); gd.addColorStop(0, AZUL2); gd.addColorStop(1, MARINHO);
-    ret(x0, y + 4, 70, linha - 8, 18); g.fillStyle = gd; g.fill();
-    g.fillStyle = '#fff'; fonte(900, 30); g.fillText(String(d.getDate()), x0 + 35, y + linha / 2 - 9);
-    fonte(800, 13, 1); g.fillText(SEMANA[d.getDay()].toUpperCase(), x0 + 35, y + linha / 2 + 19); if ('letterSpacing' in g) g.letterSpacing = '0px';
-    if (horaCulto(c)) { g.textAlign = 'left'; g.fillStyle = SUAVE; fonte(700, 19); g.fillText(horaCulto(c), x0 + 86, y + linha / 2); g.textAlign = 'center'; }
-    const celula = (x, w, fundo, borda, cor, t, peso) => {
-      ret(x + 5, y, w - 10, linha, 18); g.fillStyle = fundo; g.fill();
-      if (borda) { g.strokeStyle = borda; g.lineWidth = 2; g.stroke(); }
-      g.fillStyle = cor; texto(t, x + w / 2, y + linha / 2, w - 10, peso, 22);
-    };
-    if (cancelado(c)) celula(x0 + col0, larg * FUNCOES.length, '#FCEBEC', null, '#C8323C', 'Não haverá culto', 800);
-    else FUNCOES.forEach((f, i) => e[f]
-      ? celula(x0 + col0 + larg * i, larg, '#F2F6FD', '#DCE5F5', MARINHO, e[f], 800)
-      : celula(x0 + col0 + larg * i, larg, '#fff', '#E6ECF7', '#9DABC5', '—', 700));
-    y += linha + folga;
-  }
-  g.textAlign = 'center'; fonte(700, 17, 1); g.fillStyle = SUAVE; g.fillText('CNC Church  ·  Conectados no céu', L / 2, A - 46);
-  return new Promise(ok => cv.toBlob(b => ok(b), 'image/png'));
-}
-const nomeArquivoEscala = () => `escala-${semAcento(MESES[agMes])}-${agAno}.png`;
-function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-$('#ag-escala-img').addEventListener('click', async () => { baixar(await imagemEscala(), nomeArquivoEscala()); aviso('Imagem da escala baixada.'); });
-$('#ag-escala-whats').addEventListener('click', async () => {
-  const blob = await imagemEscala(); const arq = new File([blob], nomeArquivoEscala(), {type: 'image/png'});
-  const texto = `Escala de ${MESES[agMes].toLowerCase()} de ${agAno} · CNC Church`;
+  abrirFolha(cabFolha('Gerar aleatório', `Sorteia as pessoas de ${MESES[agMes].toLowerCase()} seguindo as regras abaixo. Depois você pode trocar quem quiser.`)
+    + `<div id="al-corpo"></div><div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="button" class="pilula peq esc-sorte" id="al-ir">Sortear agora</button></div>`);
+  desenhar();
+  folha.querySelector('#al-corpo').addEventListener('click', ev => {
+    const m = ev.target.closest('[data-modo]'); if (m) { modo = m.dataset.modo; desenhar(); return; }
+    const q = ev.target.closest('[data-qtd]'); if (q) { const f = q.dataset.qtd; qtd[f] = Math.max(0, Math.min(6, qtd[f] + +q.dataset.d)); desenhar(); }
+  });
+  $('#al-ir').addEventListener('click', () => {
+    if (modo === 'refazer' && !confirm('Refazer o mês inteiro? Só os nomes travados ficam como estão.')) return;
+    const mudouQtd = JSON.stringify(qtd) !== JSON.stringify(Object.fromEntries([...FUNCOES, CEIA].map(f => [f, qtdDe(f)])));
+    if (mudouQtd) { escCfg.quantidades = {...qtd}; salvarConfigEscala({id: 'quantidades', dados: JSON.stringify(qtd)}).catch(err => aviso('Não salvei as quantidades: ' + err.message, true)); }
+    const {vagas, mudou} = sortearEscala(modo, qtd);
+    fecharFolha(); desenharAgenda();
+    aviso(mudou ? `Escala sorteada!${vagas ? ` ${plural(vagas, '1 vaga ficou', vagas + ' vagas ficaram')} sem ninguém: faltam pessoas nessas escalas.` : ''}` : 'Nada para sortear: as vagas já estão preenchidas.');
+  });
+});
+
+/* ---------- eventos fixos ---------- */
+const textoRegra = f => {
+  const dia = DIAS_NOME[+f.dia].replace('-feira', ''), masc = +f.dia === 0 || +f.dia === 6;
+  if (f.regra === 'semanal') return `${masc ? 'Todo' : 'Toda'} ${dia}`;
+  return +f.semana === 5 ? `${masc ? 'Último' : 'Última'} ${dia} do mês` : `${f.semana}º ${dia} do mês`;
+};
+$('#esc-fixos').addEventListener('click', () => {
+  let lista = JSON.parse(JSON.stringify(fixos())), ed = -1;
+  const pil = (attr, opcoes, atual) => `<div class="esc-pilulas">${opcoes.map(([v, t]) => `<button type="button" class="${String(atual) === String(v) ? 'on' : ''}" ${attr}="${v}">${t}</button>`).join('')}</div>`;
+  const desenhar = () => {
+    const f = lista[ed];
+    folha.querySelector('#fx-corpo').innerHTML = lista.map((x, i) => `<div class="fx-linha ${x.ativo ? '' : 'desl'} ${i === ed ? 'ed' : ''}">
+        <span class="fx-ic ${x.tipo === CEIA ? 'ceia' : x.tipo === 'Culto' ? '' : 'evento'}">${SEMANA[+x.dia]}</span>
+        <button type="button" class="fx-txt" data-fx-ed="${i}"><b>${esc(x.titulo || 'Sem nome')}</b><small>${textoRegra(x)}${x.inicio ? ' · ' + esc(x.inicio) : ' · sem horário'}</small></button>
+        <button type="button" class="fx-sw ${x.ativo ? 'on' : ''}" data-fx-liga="${i}" role="switch" aria-checked="${!!x.ativo}" aria-label="Ligar ou desligar ${esc(x.titulo)}"></button></div>
+        ${i === ed ? `<div class="fx-form">
+          <label class="fc-rot" for="fx-tit">Nome</label><input type="text" id="fx-tit" value="${esc(f.titulo)}" autocomplete="off">
+          <span class="fc-rot">Tipo</span>${pil('data-fx-tipo', [['Culto', 'Culto'], [CEIA, 'Santa Ceia'], ['Evento', 'Evento']], f.tipo)}
+          <span class="fc-rot">Repete</span>${pil('data-fx-regra', [['semanal', 'Toda semana'], ['mensal', 'Uma vez por mês']], f.regra)}
+          ${f.regra === 'mensal' ? `<span class="fc-rot">Qual semana</span>${pil('data-fx-semana', [[1, '1º'], [2, '2º'], [3, '3º'], [4, '4º'], [5, 'Último']], f.semana)}` : ''}
+          <span class="fc-rot">Dia</span>${pil('data-fx-dia', SEMANA.map((s, i) => [i, s]), f.dia)}
+          <label class="fc-rot" for="fx-hora">Horário</label><input type="time" id="fx-hora" value="${esc(f.inicio || '')}">
+          <div class="fx-bot"><button type="button" class="pilula perigo peq" data-fx-apagar>Excluir</button><button type="button" class="pilula claro peq" data-fx-ok>Pronto</button></div></div>` : ''}`).join('')
+      + `<button type="button" class="sel-todos" data-fx-novo>+ Novo evento fixo</button>`;
+    const t = $('#fx-tit'); if (t) { t.addEventListener('input', () => { lista[ed].titulo = t.value; }); $('#fx-hora').addEventListener('input', ev => { lista[ed].inicio = ev.target.value; }); }
+  };
+  abrirFolha(cabFolha('Eventos fixos', 'Entram sozinhos quando você clica em <b>Montar mês</b>. No dia de um evento do mês (ex.: Santa Ceia), ele entra no lugar do culto da semana.')
+    + `<div id="fx-corpo"></div><div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="button" class="pilula peq" id="fx-salvar">Salvar</button></div>`);
+  desenhar();
+  folha.querySelector('#fx-corpo').addEventListener('click', ev => {
+    const t = ev.target, f = lista[ed];
+    const liga = t.closest('[data-fx-liga]'); if (liga) { const x = lista[+liga.dataset.fxLiga]; x.ativo = !x.ativo; desenhar(); return; }
+    const e2 = t.closest('[data-fx-ed]'); if (e2) { ed = ed === +e2.dataset.fxEd ? -1 : +e2.dataset.fxEd; desenhar(); return; }
+    if (t.closest('[data-fx-novo]')) { lista.push({id: 'f' + Date.now().toString(36), titulo: '', tipo: 'Culto', regra: 'mensal', dia: 0, semana: 1, inicio: '', ativo: true}); ed = lista.length - 1; desenhar(); $('#fx-tit').focus(); return; }
+    if (t.closest('[data-fx-ok]')) { ed = -1; desenhar(); return; }
+    if (t.closest('[data-fx-apagar]')) { lista.splice(ed, 1); ed = -1; desenhar(); return; }
+    if (!f) return;
+    for (const [attr, campo, num] of [['fxTipo', 'tipo'], ['fxRegra', 'regra'], ['fxSemana', 'semana', 1], ['fxDia', 'dia', 1]]) {
+      const b = t.closest(`[data-${attr.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}]`);
+      if (b) { f[campo] = num ? +b.dataset[attr] : b.dataset[attr]; if (campo === 'tipo' && !f.titulo) f.titulo = b.dataset[attr] === CEIA ? 'Culto de Santa Ceia' : b.dataset[attr]; desenhar(); return; }
+    }
+  });
+  $('#fx-salvar').addEventListener('click', async () => {
+    lista = lista.filter(x => (x.titulo || '').trim()).map(x => ({...x, titulo: x.titulo.trim()}));
+    const btn = $('#fx-salvar'); carregando(btn, true);
+    try { await salvarConfigEscala({id: 'fixos', dados: JSON.stringify(lista)}); escCfg.fixos = lista; fecharFolha(); aviso('Eventos fixos salvos.'); }
+    catch (err) { aviso('Não foi possível salvar: ' + err.message, true); carregando(btn, false); }
+  });
+});
+
+/* ---------- publicar: imagem, WhatsApp e PDF ---------- */
+async function compartilharImagem(blob, nome, texto) {
+  const arq = new File([blob], nome, {type: 'image/png'});
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [arq]})) {
     try { await navigator.share({files: [arq], text: texto}); } catch (err) { if (err.name !== 'AbortError') aviso('Não consegui compartilhar: ' + err.message, true); }
     return;
   }
   let copiou = false;
   try { await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); copiou = true; } catch {}
-  if (!copiou) baixar(blob, arq.name);
+  if (!copiou) baixar(blob, nome);
   window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
   aviso(copiou ? 'Imagem copiada! Escolha a conversa no WhatsApp e cole com Ctrl+V.' : 'A imagem foi baixada. Anexe ela na conversa do WhatsApp.');
-});
-$('#ag-escala-pdf').addEventListener('click', async () => {
-  const url = URL.createObjectURL(await imagemEscala());
+}
+async function imprimirImagem(blob, titulo) {
+  const url = URL.createObjectURL(blob);
   $('#impressao').innerHTML = `<img src="${url}" alt="Escala">`;
   await new Promise(ok => { const i = $('#impressao img'); i.complete ? ok() : i.onload = ok; });
-  document.title = `Escala ${MESES[agMes]} ${agAno} - CNC Church`;
-  window.print();
-  document.title = 'CNC Church | Cadastro de Membros';
-});
-
-/* ---------- formulário do compromisso ---------- */
-const agForm = $('#ag-form');
-$('#ag-escala-campos').innerHTML = FUNCOES.map((f, i) => `<div class="fc-campo"><label for="ag-f${i}">${f}</label>
-  <input type="text" id="ag-f${i}" data-funcao="${f}" list="ag-nomes" autocomplete="off" placeholder="Nome"></div>`).join('');
-function atualizarCancelado() {
-  const c = $('#ag-cancelado').checked;
-  $$('#ag-escala-campos input').forEach(i => i.disabled = c);
+  document.title = titulo; window.print(); document.title = 'CNC Church | Cadastro de Membros';
 }
-$('#ag-cancelado').addEventListener('change', atualizarCancelado);
+function abrirPublicar(dia) {
+  const tit = dia ? `${DIAS_NOME[dataDe(dia.data).getDay()].replace('-feira', '')}, ${dataLonga(dataDe(dia.data)).split(', ')[1]}` : `${MESES[agMes]} ${agAno}`;
+  abrirFolha(cabFolha(`Publicar ${dia ? 'só este dia' : 'o mês'}`, dia ? `Gera o cartão de <b>${esc(tit)}</b> para avisar no grupo (ex.: uma troca de última hora).`
+      : `A escala de <b>${esc(tit)}</b> fica marcada como publicada. Se mudar algo depois, o site avisa para enviar de novo.`)
+    + `<div class="esc-pub"><button type="button" class="pub-op" data-pub="whats"><span class="pub-ic verde">${ICONE_WHATS}</span><b>Enviar imagem no WhatsApp</b><small>Para o grupo dos membros</small></button>
+      <button type="button" class="pub-op" data-pub="img"><span class="pub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><b>Baixar imagem</b><small>PNG para guardar ou enviar</small></button>
+      <button type="button" class="pub-op" data-pub="pdf"><span class="pub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><b>Gerar PDF</b><small>Na janela de imprimir, escolha “Salvar como PDF”</small></button></div>`);
+  folha.querySelectorAll('[data-pub]').forEach(b => b.addEventListener('click', async () => {
+    const tipo = b.dataset.pub;
+    const blob = dia ? await imagemDia(dia) : await imagemEscala();
+    const nome = dia ? `escala-${dia.data}.png` : nomeArquivoEscala();
+    const texto = dia ? `Escala de ${tit} · CNC Church` : `Escala de ${MESES[agMes].toLowerCase()} de ${agAno} · CNC Church`;
+    if (tipo === 'whats') await compartilharImagem(blob, nome, texto);
+    else if (tipo === 'img') { baixar(blob, nome); aviso('Imagem baixada.'); }
+    else await imprimirImagem(blob, dia ? `Escala ${tit} - CNC Church` : `Escala ${MESES[agMes]} ${agAno} - CNC Church`);
+    if (!dia) marcarPublicado();
+  }));
+}
+async function marcarPublicado() {
+  const chave = chaveMes();
+  try {
+    await esperarSalvamentos();
+    const reg = await salvarConfigEscala({id: 'pub-' + chave, publicadoEm: new Date().toISOString()});
+    escCfg.pub[chave] = reg.atualizadoEm || reg.publicadoEm; desenharStatus();
+  } catch (err) { aviso('A imagem saiu, mas não marquei como publicada: ' + err.message, true); }
+}
+$('#esc-publicar').addEventListener('click', () => abrirPublicar());
+
+/* ---------- imagens (mesmo visual do site) ---------- */
+async function prepararCanvas() {
+  try { await Promise.all(['900 56px', '800 22px', '700 18px', '600 18px'].map(f => document.fonts.load(f + ' Montserrat'))); } catch {}
+  return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo-cnc.png'; });
+}
+function pincel(g) {
+  const ret = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const fonte = (peso, tam, esp = 0) => { g.font = `${peso} ${tam}px Montserrat, sans-serif`; if ('letterSpacing' in g) g.letterSpacing = esp + 'px'; };
+  // diminui a letra até caber; se ainda não couber, quebra em duas linhas
+  const texto = (t, x, y, w, peso = 800, tam = 22) => {
+    let s = tam; fonte(peso, s);
+    while (g.measureText(t).width > w - 16 && s > 14) fonte(peso, --s);
+    if (g.measureText(t).width <= w - 16 || !t.includes(' ')) { g.fillText(t, x, y); return; }
+    const p = t.split(' '); let corte = 1, melhor = Infinity;
+    for (let i = 1; i < p.length; i++) { const m = Math.max(g.measureText(p.slice(0, i).join(' ')).width, g.measureText(p.slice(i).join(' ')).width); if (m < melhor) { melhor = m; corte = i; } }
+    const l1 = p.slice(0, corte).join(' '), l2 = p.slice(corte).join(' ');
+    s = Math.min(s, 18); fonte(peso, s);
+    while (Math.max(g.measureText(l1).width, g.measureText(l2).width) > w - 16 && s > 11) fonte(peso, --s);
+    g.fillText(l1, x, y - s * .62); g.fillText(l2, x, y + s * .62);
+  };
+  return {ret, fonte, texto};
+}
+const COR = {MARINHO: '#0E1F4D', AZUL: '#1D4EBA', AZUL2: '#2B6FE0', SUAVE: '#55627E', CLARO: '#9DB8EE'};
+function topoImagem(g, L, topoH, logo, rotulo, grande, cinza) {
+  const {ret, fonte} = pincel(g);
+  g.save(); ret(0, -60, L, topoH + 60, 48); g.clip();
+  const gr = g.createLinearGradient(0, 0, L * .6, topoH * 1.6); gr.addColorStop(0, '#13296A'); gr.addColorStop(.62, COR.MARINHO); gr.addColorStop(1, '#0A1738');
+  g.fillStyle = gr; g.fillRect(0, 0, L, topoH);
+  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1.2;
+  for (let r = 110; r < 460; r += 16) { g.beginPath(); g.arc(L + 40, topoH + 60, r, 0, Math.PI * 2); g.stroke(); }
+  g.restore();
+  if (logo) { // logo em branco
+    const h = 70, w = Math.round(logo.naturalWidth / logo.naturalHeight * h);
+    const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d');
+    g2.drawImage(logo, 0, 0, w, h); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#fff'; g2.fillRect(0, 0, w, h);
+    g.drawImage(c2, 50, 36);
+  }
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  fonte(800, 15, 5); g.fillStyle = COR.CLARO; g.fillText(rotulo, 50, 140);
+  fonte(900, 56); g.fillStyle = '#fff'; g.fillText(grande + ' ', 48, 190);
+  const wm = g.measureText(grande + ' ').width; g.fillStyle = COR.CLARO; g.fillText(cinza, 48 + wm, 190);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+}
+const subtituloDia = c => c.tipo === CEIA ? 'Santa Ceia' : TIPOS_ESCALA.includes(c.tipo) ? horaCulto(c) : c.titulo;
+async function imagemEscala() {
+  const itens = itensEscala(), logo = await prepararCanvas();
+  const L = 1300, M = 40, P = 30, topoH = 300, cartaoY = 236, cab = 52, folga = 10, col0 = 170, LH = 26;
+  const larg = (L - M * 2 - P * 2 - col0) / FUNCOES.length;
+  // altura de cada linha conforme a quantidade de nomes
+  const linhas = itens.map(c => {
+    const e = lerEscala(c), maxN = cancelado(c) ? 1 : Math.max(1, ...FUNCOES.map(f => nomesDe(e[f]).length));
+    const extras = cancelado(c) ? [] : funcoesDo(c, e).filter(f => !FUNCOES.includes(f)).map(f => [f, nomesDe(e[f])]);
+    return {c, e, h: Math.max(80, 28 + maxN * LH), extras};
+  });
+  const cartaoH = P + cab + linhas.reduce((s, l) => s + l.h + folga + l.extras.length * (52 + folga), 0) - folga + P;
+  const A = cartaoY + Math.max(cartaoH, 200) + 96;
+  const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
+  const g = cv.getContext('2d'), {ret, fonte, texto} = pincel(g);
+  g.fillStyle = '#EEF2F9'; g.fillRect(0, 0, L, A);
+  topoImagem(g, L, topoH, logo, 'ESCALA DO MÊS', MESES[agMes], String(agAno));
+  g.save(); g.shadowColor = 'rgba(14,31,77,.22)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
+  ret(M, cartaoY, L - M * 2, Math.max(cartaoH, 200), 32); g.fillStyle = '#fff'; g.fill(); g.restore();
+  const x0 = M + P;
+  g.textBaseline = 'middle'; fonte(800, 14, 2); g.fillStyle = COR.SUAVE; g.textAlign = 'left'; g.fillText('CULTO', x0 + 4, cartaoY + P + 16); g.textAlign = 'center';
+  FUNCOES.forEach((f, i) => { g.fillStyle = COR.AZUL; fonte(800, 14, 1.5); g.fillText(f.toUpperCase(), x0 + col0 + larg * i + larg / 2, cartaoY + P + 16); });
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  let y = cartaoY + P + cab;
+  const caixa = (x, yy, w, h, fundo, borda) => { ret(x + 4, yy, w - 8, h, 16); g.fillStyle = fundo; g.fill(); if (borda) { g.strokeStyle = borda; g.lineWidth = 2; g.stroke(); } };
+  for (const {c, e, h, extras} of linhas) {
+    const d = dataDe(c.data), ceia = c.tipo === CEIA, evento = !TIPOS_ESCALA.includes(c.tipo) && !cancelado(c);
+    const fundo = ceia ? '#FBF1DC' : evento ? '#EFE8FC' : '#F2F6FD', borda = ceia ? '#F1DFB8' : evento ? '#DED2F7' : '#DCE5F5';
+    const gd = g.createLinearGradient(x0, y, x0 + 66, y + h); gd.addColorStop(0, COR.AZUL2); gd.addColorStop(1, COR.MARINHO);
+    ret(x0, y + h / 2 - 36, 66, 72, 18); g.fillStyle = gd; g.fill();
+    g.fillStyle = '#fff'; fonte(900, 28); g.fillText(String(d.getDate()), x0 + 33, y + h / 2 - 8);
+    fonte(800, 12, 1); g.fillText(SEMANA[d.getDay()].toUpperCase(), x0 + 33, y + h / 2 + 19); if ('letterSpacing' in g) g.letterSpacing = '0px';
+    const sub = subtituloDia(c);
+    if (sub) { // até duas linhas ao lado da data
+      g.textAlign = 'left'; g.fillStyle = ceia ? '#8A5300' : evento ? '#5B3BB5' : COR.SUAVE;
+      const w = col0 - 84; let s = 16; fonte(800, s);
+      while (g.measureText(sub).width > w && s > 14) fonte(800, --s);
+      let ls = [sub];
+      if (g.measureText(sub).width > w) {
+        const p = sub.split(' '); ls = ['', ''];
+        for (const pal of p) { const k = !ls[1] && g.measureText((ls[0] + ' ' + pal).trim()).width <= w ? 0 : 1; ls[k] = (ls[k] + ' ' + pal).trim(); }
+        while (ls.some(l => g.measureText(l).width > w) && s > 10) fonte(800, --s);
+      }
+      ls.filter(Boolean).forEach((l, k, a) => g.fillText(l, x0 + 78, y + h / 2 + (k - (a.length - 1) / 2) * (s + 3)));
+      g.textAlign = 'center';
+    }
+    if (cancelado(c)) { caixa(x0 + col0, y, larg * FUNCOES.length, h, '#FCEBEC'); g.fillStyle = '#C8323C'; fonte(800, 20); g.fillText('Não haverá culto', x0 + col0 + larg * FUNCOES.length / 2, y + h / 2); }
+    else FUNCOES.forEach((f, i) => {
+      const x = x0 + col0 + larg * i, nomes = nomesDe(e[f]);
+      if (!nomes.length) { caixa(x, y, larg, h, '#fff', '#E6ECF7'); g.fillStyle = '#9DABC5'; fonte(700, 20); g.fillText('—', x + larg / 2, y + h / 2); return; }
+      caixa(x, y, larg, h, fundo, borda); g.fillStyle = COR.MARINHO;
+      if (nomes.length === 1) { texto(nomes[0], x + larg / 2, y + h / 2, larg - 8, 800, 20); return; }
+      let s = 18; fonte(800, s); while (nomes.some(n => g.measureText(n).width > larg - 22) && s > 11) fonte(800, --s);
+      nomes.forEach((n, k) => g.fillText(n, x + larg / 2, y + h / 2 + (k - (nomes.length - 1) / 2) * LH));
+    });
+    y += h + folga;
+    for (const [f, nomes] of extras) {
+      caixa(x0, y, L - M * 2 - P * 2, 52, '#FBF1DC'); g.textAlign = 'left';
+      fonte(800, 13, 1.5); g.fillStyle = '#8A5300'; const rot = rotuloFuncao(f).toUpperCase(); g.fillText(rot, x0 + 22, y + 26);
+      const wr = g.measureText(rot).width; if ('letterSpacing' in g) g.letterSpacing = '0px';
+      fonte(800, 18); g.fillStyle = COR.MARINHO; g.fillText(nomes.join(', ') || '—', x0 + 40 + wr, y + 26); g.textAlign = 'center';
+      y += 52 + folga;
+    }
+  }
+  if (!itens.length) { g.fillStyle = COR.SUAVE; fonte(700, 20); g.fillText('Nenhum culto marcado', L / 2, cartaoY + 130); }
+  g.textAlign = 'center'; fonte(700, 17, 1); g.fillStyle = COR.SUAVE; g.fillText('CNC Church  ·  Conectados no céu', L / 2, A - 46);
+  return new Promise(ok => cv.toBlob(b => ok(b), 'image/png'));
+}
+async function imagemDia(c) {
+  const logo = await prepararCanvas(), e = lerEscala(c), d = dataDe(c.data);
+  const funcs = cancelado(c) ? [] : funcoesDo(c, e);
+  const L = 1080, M = 40, P = 30, topoH = 300, cartaoY = 236, LH = 74;
+  const cartaoH = P + 70 + funcs.length * LH + P - 10;
+  const A = cartaoY + cartaoH + 96;
+  const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
+  const g = cv.getContext('2d'), {ret, fonte} = pincel(g);
+  g.fillStyle = '#EEF2F9'; g.fillRect(0, 0, L, A);
+  const pub = escCfg.pub[c.data.slice(0, 7)];
+  topoImagem(g, L, topoH, logo, pub ? 'ESCALA DO DIA · ATUALIZADA' : 'ESCALA DO DIA', `${SEMANA[d.getDay()][0].toUpperCase() + SEMANA[d.getDay()].slice(1)}, ${d.getDate()}`, MESES[d.getMonth()].slice(0, 3).toLowerCase());
+  g.save(); g.shadowColor = 'rgba(14,31,77,.22)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
+  ret(M, cartaoY, L - M * 2, cartaoH, 32); g.fillStyle = '#fff'; g.fill(); g.restore();
+  const x0 = M + P, W = L - M * 2 - P * 2; let y = cartaoY + P;
+  const ceia = c.tipo === CEIA;
+  ret(x0, y, W, 56, 16); g.fillStyle = cancelado(c) ? '#FCEBEC' : ceia ? '#FBF1DC' : '#EEF3FC'; g.fill();
+  g.textAlign = 'center'; g.fillStyle = cancelado(c) ? '#C8323C' : ceia ? '#8A5300' : COR.AZUL; fonte(800, 21);
+  g.fillText(cancelado(c) ? `${c.titulo} · Não haverá culto` : [c.titulo, c.inicio && horaCulto(c), c.local].filter(Boolean).join(' · '), L / 2, y + 28);
+  y += 70;
+  for (const f of funcs) {
+    const nomes = nomesDe(e[f]);
+    ret(x0, y, W, LH - 10, 16); g.fillStyle = f === CEIA ? '#FBF1DC' : '#F2F6FD'; g.fill();
+    g.textAlign = 'left'; fonte(800, 14, 2); g.fillStyle = f === CEIA ? '#8A5300' : COR.AZUL; g.fillText(rotuloFuncao(f).toUpperCase(), x0 + 24, y + (LH - 10) / 2);
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    g.textAlign = 'right'; g.fillStyle = nomes.length ? COR.MARINHO : '#9DABC5'; let s = 22; fonte(800, s);
+    const t = nomes.join(', ') || '—'; while (g.measureText(t).width > W - 330 && s > 13) fonte(800, --s);
+    g.fillText(t, x0 + W - 24, y + (LH - 10) / 2);
+    y += LH;
+  }
+  g.textAlign = 'center'; fonte(700, 17, 1); g.fillStyle = COR.SUAVE; g.fillText('CNC Church  ·  Conectados no céu', L / 2, A - 46);
+  return new Promise(ok => cv.toBlob(b => ok(b), 'image/png'));
+}
+const nomeArquivoEscala = () => `escala-${semAcento(MESES[agMes])}-${agAno}.png`;
+function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+/* ---------- formulário do compromisso (editar um dia) ---------- */
+const agForm = $('#ag-form');
+let agFormE = {};
+const formComoDia = () => ({id: agForm.id.value, titulo: $('#ag-titulo').value.trim() || 'Culto', data: $('#ag-data').value, inicio: $('#ag-inicio').value,
+  fim: $('#ag-fim').value, local: $('#ag-local').value.trim(), tipo: $('#ag-tipo').value, cancelado: $('#ag-cancelado').checked ? 'Sim' : '', escala: escalaTexto(agFormE)});
+function desenharEscalaForm() {
+  const c = formComoDia(), cancel = $('#ag-cancelado').checked;
+  $('#ag-escala-campos').innerHTML = funcoesDo(c, agFormE).map(f => {
+    const extra = !FUNCOES.includes(f) && !(f === CEIA && c.tipo === CEIA);
+    return `<div class="esc-form-linha">${celulaEscala(c, agFormE, f)}${extra ? `<button type="button" class="esc-tira-func" data-tira-func="${esc(f)}" title="Tirar a função ${esc(f)} deste dia">&times;</button>` : ''}</div>`;
+  }).join('');
+  $('#ag-escala-campos').classList.toggle('desligado', cancel);
+}
+$('#ag-escala-campos').addEventListener('click', ev => {
+  const tf = ev.target.closest('[data-tira-func]');
+  if (tf) { delete agFormE[tf.dataset.tiraFunc]; desenharEscalaForm(); return; }
+  acaoNaCelula(ev, () => ({c: formComoDia(), e: agFormE}), () => desenharEscalaForm);
+});
+$('#ag-extra-add').addEventListener('click', () => {
+  const n = $('#ag-extra-nome').value.trim().replace(/\s+/g, ' ');
+  if (!n) { $('#ag-extra-nome').focus(); return; }
+  const f = nomeFuncao(n); agFormE[f] ||= []; $('#ag-extra-nome').value = ''; desenharEscalaForm();
+});
+$('#ag-extra-nome').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('#ag-extra-add').click(); } });
+$('#ag-cancelado').addEventListener('change', desenharEscalaForm);
+$('#ag-tipo').addEventListener('change', () => { if (TIPOS_ESCALA.includes($('#ag-tipo').value)) $('#ag-naescala').checked = true; desenharEscalaForm(); });
+$('#ag-data').addEventListener('change', desenharEscalaForm);
 function abrirCompromisso(c = {}) {
   if (!agendaOk) { aviso('Para guardar compromissos, atualize o script da planilha (veja o README).', true); return; }
   agForm.reset();
   for (const el of agForm.elements) if (el.name && el.type !== 'checkbox') el.value = c[el.name] ?? '';
   if (!c.tipo) $('#ag-tipo').value = c.tipoPadrao || 'Culto';
   $('#ag-cancelado').checked = cancelado(c);
-  const e = lerEscala(c);
-  $$('#ag-escala-campos input').forEach(i => i.value = e[i.dataset.funcao] || '');
-  atualizarCancelado();
-  $('#ag-nomes').innerHTML = ordenados().map(r => `<option value="${esc(r.nome)}">`).join('');
-  $('#ag-form-tit').textContent = c.id ? 'Editar compromisso' : 'Novo compromisso';
+  $('#ag-naescala').checked = c.id ? naEscala(c) : c.naEscala === 'Sim' || TIPOS_ESCALA.includes($('#ag-tipo').value);
+  agFormE = lerEscala(c);
+  desenharEscalaForm();
+  $('#ag-form-tit').textContent = c.id ? 'Editar dia' : (c.naEscala === 'Sim' ? 'Novo dia especial' : 'Novo compromisso');
   $('#ag-excluir').style.display = c.id ? '' : 'none';
   $('#ag-compartilhar').style.display = c.id ? '' : 'none';
   if (c.id) $('#ag-compartilhar').href = 'https://wa.me/?text=' + encodeURIComponent(textoCompromisso(c));
   $('#ag-confirmar').hidden = true;
   $('#ag-veu').classList.add('ver');
-  setTimeout(() => $('#ag-titulo').focus(), 50);
+  setTimeout(() => (c.id ? $('#ag-titulo') : $('#ag-titulo')).focus({preventScroll: true}), 50);
 }
+$('#ag-publicar-dia').addEventListener('click', () => {
+  const c = formComoDia();
+  if (!dataDe(c.data)) { aviso('Escolha a data primeiro.', true); $('#ag-data').focus(); return; }
+  abrirPublicar(c);
+});
 const fecharCompromisso = () => $('#ag-veu').classList.remove('ver');
 $('#ag-fechar').addEventListener('click', fecharCompromisso);
 $('#ag-cancelar').addEventListener('click', fecharCompromisso);
 $('#ag-veu').addEventListener('click', e => { if (e.target.id === 'ag-veu') fecharCompromisso(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ag-veu').classList.contains('ver')) fecharCompromisso(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ag-veu').classList.contains('ver') && !$('#esc-veu').classList.contains('ver')) fecharCompromisso(); });
 agForm.addEventListener('submit', async e => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(agForm));
   d.titulo = (d.titulo || '').trim().replace(/\s+/g, ' ');
-  if (!d.titulo) { aviso('Preencha o título do compromisso.', true); $('#ag-titulo').focus(); return; }
-  if (!dataDe(d.data)) { aviso('Escolha a data do compromisso.', true); $('#ag-data').focus(); return; }
+  if (!d.titulo) { aviso('Preencha o título.', true); $('#ag-titulo').focus(); return; }
+  if (!dataDe(d.data)) { aviso('Escolha a data.', true); $('#ag-data').focus(); return; }
   if (d.inicio && d.fim && d.fim < d.inicio) { aviso('O término precisa ser depois do início.', true); $('#ag-fim').focus(); return; }
   d.cancelado = $('#ag-cancelado').checked ? 'Sim' : '';
-  const esc_ = {}; $$('#ag-escala-campos input').forEach(i => { const v = i.value.trim().replace(/\s+/g, ' '); if (v) esc_[i.dataset.funcao] = v; });
-  d.escala = Object.keys(esc_).length ? JSON.stringify(esc_) : '';
-  const anterior = agenda.find(c => c.id === d.id) || {};
-  const c = {...anterior, ...d}; if (!c.id) delete c.id;
+  d.naEscala = $('#ag-naescala').checked ? 'Sim' : 'Não';
+  d.escala = escalaTexto(agFormE);
+  delete d.extraNome;
+  const anterior = agenda.find(c => c.id === d.id);
   const btn = $('#ag-salvar'); carregando(btn, true);
   try {
-    const salvo = await salvarCompromisso(c);
-    fecharCompromisso(); aviso(d.id ? 'Compromisso atualizado!' : 'Compromisso salvo na agenda!');
+    if (anterior) { clearTimeout(esperas[anterior.id]); delete esperas[anterior.id]; await filas[anterior.id]; }
+    const salvo = await salvarCompromisso({...(anterior || {}), ...d, ...(d.id ? {} : {id: undefined})});
+    if (anterior && anterior !== salvo) Object.assign(anterior, salvo);
+    fecharCompromisso(); aviso(d.id ? 'Dia atualizado!' : 'Salvo na agenda!');
     const dt = dataDe(salvo.data); agAno = dt.getFullYear(); agMes = dt.getMonth();
     desenharAgenda(); desenharProximos();
   } catch (err) { aviso('Não foi possível salvar: ' + err.message, true); }
@@ -1017,7 +1565,7 @@ $('#ag-excluir').addEventListener('click', () => { $('#ag-confirmar').hidden = f
 $('#ag-excluir-nao').addEventListener('click', () => { $('#ag-confirmar').hidden = true; });
 $('#ag-excluir-sim').addEventListener('click', async () => {
   const btn = $('#ag-excluir-sim'); carregando(btn, true);
-  try { await excluirCompromisso(agForm.id.value); fecharCompromisso(); aviso('Compromisso excluído.'); desenharAgenda(); desenharProximos(); }
+  try { await excluirCompromisso(agForm.id.value); fecharCompromisso(); aviso('Excluído da agenda.'); desenharAgenda(); desenharProximos(); }
   catch (err) { aviso('Não foi possível excluir: ' + err.message, true); }
   finally { carregando(btn, false); }
 });
@@ -1030,7 +1578,6 @@ $('#ag-sem-ant').addEventListener('click', () => { const ini = mesesDoSemestre()
 $('#ag-sem-prox').addEventListener('click', () => { const ini = mesesDoSemestre()[0]; const d = new Date(agAno, ini + 6, 1); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = ''; desenharAgenda(); });
 $('#ag-limpar-dia').addEventListener('click', () => { agDia = ''; desenharAgenda(); });
 $('#ag-novo').addEventListener('click', () => abrirCompromisso({data: agDia || ''}));
-$('#ag-escala-novo').addEventListener('click', () => abrirCompromisso({tipoPadrao: 'Culto', titulo: 'Culto'}));
 $('#vista-agenda').addEventListener('click', e => {
   const t = e.target;
   const aba = t.closest('[data-ag-aba]'); if (aba) { agAba = aba.dataset.agAba; desenharAgenda(); return; }

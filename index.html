@@ -326,16 +326,32 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
             <div id="ag-lista"></div>
           </div>
           <div id="ag-painel-escala" hidden>
-            <div class="ag-lista-cab">
-              <p class="contagem" id="ag-escala-tit"></p>
-              <button type="button" class="link-ver" id="ag-escala-novo">+ Adicionar culto</button>
+            <div class="esc-cab">
+              <div class="esc-mes">
+                <button type="button" class="esc-nav" data-esc-mes="-1" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <h3 id="esc-mes-nome"></h3>
+                <button type="button" class="esc-nav" data-esc-mes="1" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+                <span class="esc-status" id="esc-status"></span>
+                <span class="esc-salvando" id="esc-salvando" aria-live="polite"></span>
+              </div>
+              <div class="esc-acoes">
+                <button type="button" class="pilula peq" id="esc-montar" title="Cria os dias do mês com os eventos fixos (quintas, domingos e Santa Ceia)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Montar mês</button>
+                <button type="button" class="pilula peq esc-sorte" id="esc-sortear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>Gerar aleatório</button>
+                <button type="button" class="pilula claro peq" id="esc-evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Evento / dia especial</button>
+                <button type="button" class="pilula claro peq" id="esc-fixos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg>Eventos fixos</button>
+                <span class="esp"></span>
+                <button type="button" class="pilula peq esc-publicar" id="esc-publicar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Publicar mês</button>
+              </div>
             </div>
-            <div class="ag-escala-tabela" id="ag-escala"></div>
-            <div class="ag-escala-botoes">
-              <button type="button" class="pilula peq" id="ag-escala-whats">Enviar imagem no WhatsApp</button>
-              <button type="button" class="pilula claro peq" id="ag-escala-img">Baixar imagem</button>
-              <button type="button" class="pilula claro peq" id="ag-escala-pdf">Gerar PDF</button>
+            <div class="esc-grade" id="ag-escala"></div>
+            <div class="esc-legenda" id="esc-legenda" hidden>
+              <span><span class="esc-p mini"><span class="esc-nome">Nome</span></span> clique para trocar ou substituir</span>
+              <span><span class="esc-p mini trava"><span class="esc-nome">Nome</span></span> travado: o aleatório não muda</span>
+              <span><span class="esc-p mini alerta"><span class="esc-nome">Nome</span></span> fora do dia da restrição</span>
+              <span><span class="esc-p mini falta"><span class="esc-nome">Nome</span></span> faltou</span>
+              <span>Clique na data para editar ou publicar só aquele dia</span>
             </div>
+            <div class="esc-carga" id="esc-carga" hidden></div>
           </div>
         </div>
       </div>
@@ -353,7 +369,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
     <div class="fc-duas">
       <div class="fc-campo"><label for="ag-data">Data</label><input type="date" id="ag-data" name="data" required></div>
       <div class="fc-campo"><label for="ag-tipo">Tipo</label>
-        <select id="ag-tipo" name="tipo"><option>Culto</option><option>Evento</option><option>Reunião</option><option>Ensaio</option><option>Conferência</option><option>Outro</option></select></div>
+        <select id="ag-tipo" name="tipo"><option>Culto</option><option>Santa Ceia</option><option>Evento</option><option>Reunião</option><option>Ensaio</option><option>Conferência</option><option>Outro</option></select></div>
     </div>
     <div class="fc-duas">
       <div class="fc-campo"><label for="ag-inicio">Início</label><input type="time" id="ag-inicio" name="inicio"></div>
@@ -366,10 +382,11 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
     <div class="fc-campo"><label for="ag-descricao">Descrição</label>
       <textarea id="ag-descricao" name="descricao" rows="3" placeholder="Opcional"></textarea></div>
     <div class="ag-escala-form">
-      <div class="ag-escala-cab"><span class="fc-rot">Escala</span>
+      <div class="ag-escala-cab"><span class="fc-rot">Escala do dia</span>
+        <label class="ag-naescala"><input type="checkbox" id="ag-naescala"><span>Entra na escala do mês</span></label>
         <label class="ag-cancelado"><input type="checkbox" id="ag-cancelado" name="cancelado" value="Sim"><span>Não haverá culto</span></label></div>
       <div class="ag-escala-campos" id="ag-escala-campos"></div>
-      <datalist id="ag-nomes"></datalist>
+      <div class="ag-extra-nova"><input type="text" id="ag-extra-nome" autocomplete="off" placeholder="Função extra só neste dia (ex.: Batismo)"><button type="button" class="pilula claro peq" id="ag-extra-add">Adicionar função</button></div>
     </div>
     <div class="ag-confirmar" id="ag-confirmar" hidden>
       <span>Excluir este compromisso? Não dá para desfazer.</span>
@@ -379,12 +396,14 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
     <div class="rodape-form">
       <button type="button" class="pilula perigo peq" id="ag-excluir">Excluir</button>
       <a class="pilula claro peq ag-compartilhar" id="ag-compartilhar" target="_blank" rel="noopener">WhatsApp</a>
+      <button type="button" class="pilula claro peq" id="ag-publicar-dia">Publicar só este dia</button>
       <span class="esp"></span>
       <button type="button" class="pilula claro peq" id="ag-cancelar">Cancelar</button>
       <button type="submit" class="pilula peq" id="ag-salvar">Salvar</button>
     </div>
   </form>
 </div>
+<div class="veu esc-veu" id="esc-veu"><div class="cartao esc-folha" id="esc-folha" role="dialog" aria-modal="true"></div></div>
 <div class="veu" id="veu">
   <div class="cartao">
     <h3>Excluir ficha?</h3>
