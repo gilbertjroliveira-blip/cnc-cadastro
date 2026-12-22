@@ -142,6 +142,7 @@ async function abrirApp(btn) {
   }
   atualizarTudo();
   setTimeout(() => carregarMidias(), 1500);
+  setTimeout(() => verificarScript(), 2500);
   const v = btn ? {} : lerVista();
   if (v.vista === 'ficha' && v.id && registros.some(r => r.id === v.id)) abrirFicha(v.id);
   else irPara(['inicio', 'ficha', 'lista', 'agenda', 'midias'].includes(v.vista) ? v.vista : 'inicio', false);
@@ -810,7 +811,7 @@ function itemAgenda(it) {
       <span class="ag-det">${esc([horario(it), it.local].filter(Boolean).join(' · ') || 'Horário a definir')}</span>
       ${cancelado(it) ? '<span class="ag-escala-linha"><b>Não haverá culto</b></span>' : nomes ? `<span class="ag-escala-linha">${nomes}</span>` : ''}
       <span class="ag-etq"><span class="selo ${classeTipo(it.tipo)}">${esc(it.tipo || 'Outro')}</span>${it.ministerio ? `<span class="selo servir">${esc(it.ministerio)}</span>` : ''}</span></span></button>
-    <a class="ml-whats" href="https://wa.me/?text=${encodeURIComponent(textoCompromisso(it))}" target="_blank" rel="noopener" title="Compartilhar no WhatsApp" aria-label="Compartilhar ${esc(it.titulo)} no WhatsApp">${ICONE_WHATS}</a></div>`;
+    <a class="ml-whats" data-ag-whats="${esc(it.id)}" href="https://wa.me/?text=${encodeURIComponent(textoCompromisso(it))}" target="_blank" rel="noopener" title="Compartilhar no WhatsApp" aria-label="Compartilhar ${esc(it.titulo)} no WhatsApp">${ICONE_WHATS}</a></div>`;
 }
 function textoCompromisso(c) {
   const d = dataDe(c.data), e = lerEscala(c);
@@ -1325,19 +1326,81 @@ $('#esc-fixos').addEventListener('click', () => {
   });
 });
 
-/* ---------- publicar: imagem, WhatsApp e PDF ---------- */
-async function compartilharImagem(blob, nome, texto) {
-  const arq = new File([blob], nome, {type: 'image/png'});
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [arq]})) {
-    try { await navigator.share({files: [arq], text: texto}); } catch (err) { if (err.name !== 'AbortError') aviso('Não consegui compartilhar: ' + err.message, true); }
-    return;
-  }
-  let copiou = false;
-  try { await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); copiou = true; } catch {}
-  if (!copiou) baixar(blob, nome);
-  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
-  aviso(copiou ? 'Imagem copiada! Escolha a conversa no WhatsApp e cole com Ctrl+V.' : 'A imagem foi baixada. Anexe ela na conversa do WhatsApp.');
+/* ---------- atualização automática do script da planilha ---------- */
+// Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
+const VERSAO_SCRIPT = 3;
+let scriptInfo = {};
+async function verificarScript() {
+  if (!NUVEM) return;
+  try { scriptInfo = await chamar('info'); } catch { return; }
+  desenharAvisoScript();
 }
+function desenharAvisoScript(msg) {
+  const el = $('#aviso-script'); if (!el) return;
+  const atrasado = (scriptInfo.versao || 0) < VERSAO_SCRIPT;
+  el.hidden = !atrasado && !msg;
+  if (el.hidden) return;
+  el.innerHTML = msg || (scriptInfo.autoAtualiza
+    ? `<span><b>Tem atualização do script da planilha</b> (versão ${scriptInfo.versao} → ${VERSAO_SCRIPT}).</span><button type="button" class="pilula branco peq" data-atualizar-script>Atualizar agora</button>`
+    : `<span><b>Falta colar o script novo da planilha</b> (versão ${scriptInfo.versao || 1} → ${VERSAO_SCRIPT}). Passo a passo no README, em “Atualizar o script”.</span>`);
+}
+async function atualizarScript(btn) {
+  carregando(btn, true);
+  try {
+    const implantacao = (ENDERECO_PLANILHA.match(/\/s\/([^/]+)\/exec/) || [])[1];
+    const r = await chamar('scriptAtualizar', {implantacao});
+    scriptInfo = {...scriptInfo, versao: r.versao};
+    if (r.atualizado) { aviso(`Script da planilha atualizado para a versão ${r.versao}.`); desenharAvisoScript(); md.estado = 'nada'; carregarMidias(); }
+    else { aviso('O GitHub ainda está com a versão antiga. Tente de novo em 5 minutos.', true); carregando(btn, false); }
+  } catch (err) {
+    carregando(btn, false);
+    const m = err.message;
+    desenharAvisoScript(/^API_DESLIGADA/.test(m)
+      ? '<span><b>Falta ligar uma chave (só uma vez):</b> abra <a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">script.google.com/home/usersettings</a>, ligue “API do Google Apps Script” e depois clique aqui de novo.</span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>'
+      : /^PERMISSAO/.test(m) ? '<span><b>Falta uma permissão:</b> abra a planilha > Extensões > Apps Script, escolha “autorizarDrive”, clique em Executar e em Permitir. Depois clique aqui de novo.</span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>'
+      : `<span><b>Não consegui atualizar:</b> ${esc(m)}</span><button type="button" class="pilula branco peq" data-atualizar-script>Tentar de novo</button>`);
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-atualizar-script]'); if (b) atualizarScript(b); });
+
+/* ---------- enviar imagem + mensagem no WhatsApp ----------
+   Celular: abre o Compartilhar com a imagem e a mensagem juntas.
+   Computador: mostra a imagem e as opções: Compartilhar do Windows/Mac (imagem e texto juntos, se o navegador deixar),
+   copiar a imagem e abrir o WhatsApp (é só colar com Ctrl+V) ou baixar. */
+async function enviarComImagem(blob, nome, texto, tel = '') {
+  const arq = new File([blob], nome, {type: blob.type || 'image/png'});
+  const pode = !!(navigator.canShare && navigator.canShare({files: [arq]}));
+  const toque = matchMedia('(pointer: coarse)').matches;
+  if (toque && pode) {
+    try { await navigator.share({files: [arq], text: texto}); return; }
+    catch (err) { if (err.name === 'AbortError') return; } // sem permissão (demorou a gerar): mostra o botão abaixo
+  }
+  const url = URL.createObjectURL(blob);
+  abrirFolha(cabFolha('Enviar no WhatsApp', 'A imagem vai junto com a mensagem.')
+    + `<img class="wz-previa" src="${url}" alt="Imagem que vai ser enviada">
+    <div class="esc-pub">
+      ${pode ? `<button type="button" class="pub-op" id="wz-share"><span class="pub-ic verde">${ICONE_WHATS}</span><b>${toque ? 'Enviar no WhatsApp' : 'Enviar pelo WhatsApp do computador'}</b><small>${toque ? 'Escolha o WhatsApp e a conversa' : 'Abre o Compartilhar: escolha o WhatsApp e a conversa. Imagem e mensagem vão juntas'}</small></button>` : ''}
+      ${toque ? '' : `<button type="button" class="pub-op" id="wz-copiar"><span class="pub-ic ${pode ? '' : 'verde'}">${pode ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>' : ICONE_WHATS}</span><b>Copiar imagem e abrir o WhatsApp</b><small>Na conversa, aperte Ctrl+V para colar a imagem e envie</small></button>`}
+      <button type="button" class="pub-op" id="wz-baixar"><span class="pub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><b>Baixar imagem</b><small>Para anexar pelo clipe 📎 do WhatsApp</small></button>
+    </div><div class="dica-md" id="wz-passo" hidden></div>`, () => URL.revokeObjectURL(url));
+  const passo = h => { $('#wz-passo').innerHTML = h; $('#wz-passo').hidden = false; };
+  $('#wz-share')?.addEventListener('click', async () => {
+    try { await navigator.share({files: [arq], text: texto}); fecharFolha(); }
+    catch (err) { if (err.name !== 'AbortError') passo('O Compartilhar não abriu aqui. Use <b>Copiar imagem e abrir o WhatsApp</b>.'); }
+  });
+  $('#wz-copiar')?.addEventListener('click', async () => {
+    let copiou = false;
+    try { const png = blob.type === 'image/png' ? blob : await paraPng(arq); await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); copiou = true; } catch {}
+    if (!copiou) baixar(blob, nome);
+    window.open(`https://wa.me/${tel.length >= 10 ? '55' + tel : ''}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+    passo(copiou ? '<b>✅ Imagem copiada!</b> No WhatsApp: escolha a conversa, clique na caixa de mensagem, aperte <b>Ctrl+V</b> para colar a imagem e depois <b>Enter</b>. A mensagem já vai junto, como legenda.'
+                 : '<b>A imagem foi baixada.</b> No WhatsApp, clique no clipe 📎 > Fotos e vídeos e escolha o arquivo baixado.');
+  });
+  $('#wz-baixar').addEventListener('click', () => { baixar(blob, nome); passo('Imagem baixada. No WhatsApp, clique no clipe 📎 > Fotos e vídeos e escolha o arquivo.'); });
+}
+
+/* ---------- publicar: imagem, WhatsApp e PDF ---------- */
+const compartilharImagem = (blob, nome, texto) => enviarComImagem(blob, nome, texto);
 async function imprimirImagem(blob, titulo) {
   const url = URL.createObjectURL(blob);
   $('#impressao').innerHTML = `<img src="${url}" alt="Escala">`;
@@ -1483,6 +1546,16 @@ async function imagemEscala() {
   g.textAlign = 'center'; fonte(700, 17, 1); g.fillStyle = COR.SUAVE; g.fillText('CNC Church  ·  Conectados no céu', L / 2, A - 46);
   return new Promise(ok => cv.toBlob(b => ok(b), 'image/png'));
 }
+// compromisso com escala: manda a imagem da escala do dia junto com o texto
+const temEscalaParaImagem = c => !!c && naEscala(c) && (cancelado(c) || funcoesDo(c, lerEscala(c)).some(f => nomesDe(lerEscala(c)[f]).length));
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-ag-whats]'); if (!a) return;
+  const c = agenda.find(x => x.id === a.dataset.agWhats);
+  if (!temEscalaParaImagem(c)) return; // sem escala: segue só com o texto
+  e.preventDefault();
+  try { await enviarComImagem(await imagemDia(c), `escala-${c.data}.png`, textoCompromisso(c)); }
+  catch (err) { aviso('Não consegui gerar a imagem: ' + err.message, true); window.open(a.href, '_blank', 'noopener'); }
+});
 async function imagemDia(c) {
   const logo = await prepararCanvas(), e = lerEscala(c), d = dataDe(c.data);
   const funcs = cancelado(c) ? [] : funcoesDo(c, e);
@@ -1557,7 +1630,7 @@ function abrirCompromisso(c = {}) {
   $('#ag-form-tit').textContent = c.id ? 'Editar dia' : (c.naEscala === 'Sim' ? 'Novo dia especial' : 'Novo compromisso');
   $('#ag-excluir').style.display = c.id ? '' : 'none';
   $('#ag-compartilhar').style.display = c.id ? '' : 'none';
-  if (c.id) $('#ag-compartilhar').href = 'https://wa.me/?text=' + encodeURIComponent(textoCompromisso(c));
+  if (c.id) { $('#ag-compartilhar').href = 'https://wa.me/?text=' + encodeURIComponent(textoCompromisso(c)); $('#ag-compartilhar').dataset.agWhats = c.id; }
   $('#ag-confirmar').hidden = true;
   $('#ag-veu').classList.add('ver');
   setTimeout(() => (c.id ? $('#ag-titulo') : $('#ag-titulo')).focus({preventScroll: true}), 50);
@@ -1706,7 +1779,7 @@ function desenharMidias() {
   $('#md-aviso').hidden = ok || md.estado === 'nada';
   $('#md-aviso').innerHTML = md.estado === 'carregando' ? '<span class="girando azul"></span> Abrindo as mídias no Google Drive...'
     : md.estado === 'local' ? '<b>As mídias precisam da planilha Google.</b> Neste modo (dados só neste aparelho) não há onde guardar as fotos.'
-    : md.estado === 'script' ? '<b>Falta atualizar o script da planilha.</b> Cole o <code>backend/planilha-google.gs</code> novo no Apps Script, rode “autorizarDrive” e publique uma nova versão (passo a passo no README).'
+    : md.estado === 'script' ? `<b>Falta atualizar o script da planilha.</b> ${scriptInfo.autoAtualiza ? '<button type="button" class="pilula peq" data-atualizar-script>Atualizar agora</button>' : 'Cole o <code>backend/planilha-google.gs</code> novo no Apps Script, rode “autorizarDrive” e publique uma nova versão (passo a passo no README).'}`
     : md.estado === 'erro' ? `<b>Não consegui abrir as mídias:</b> ${esc(md.erro)} <button type="button" class="pilula claro peq" data-md-recarregar>Tentar de novo</button>` : '';
   $('#md-casa').hidden = !ok || !!md.aberto; $('#md-album').hidden = !ok || !md.aberto;
   $('#md-novo').disabled = !ok;

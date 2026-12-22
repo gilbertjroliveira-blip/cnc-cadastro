@@ -14,6 +14,7 @@ Página para cadastrar e consultar os membros da CNC Church, pelo computador ou 
 - Download de todas as fichas em planilha (CSV)
 - **Agenda semestral**: compromissos (título, data, início e término, local, tipo, ministério e descrição) com calendário do mês, lista do semestre por mês, filtros por tipo, aniversários dos membros automáticos e compartilhar no WhatsApp. No Início, o cartão "Próximos compromissos" mostra os 3 próximos. Os compromissos ficam na aba "Agenda" da planilha, criada sozinha no primeiro uso
 - **Escala do mês**: 6 escalas (Diácono, Recepção, Intercessão, Ofertório, Mídia e Projeção), com mais de uma pessoa por escala e a mesma pessoa em várias. **Montar mês** cria os dias pelos eventos fixos (quinta, domingo e Santa Ceia no 2º domingo, com a função "Servir a Santa Ceia"); **Gerar aleatório** sorteia seguindo as escalas e restrições de dia de cada ficha; dá para trocar, substituir (marcar falta), travar e tirar pessoas, editar ou cancelar um dia, criar eventos especiais e funções extras. **Publicar** gera imagem (WhatsApp) ou PDF do mês ou de um dia só, e avisa quando algo mudou depois de publicar. Os eventos fixos, quantidades e publicações ficam na aba "Escala" da planilha, criada sozinha
+- **Imagem junto no WhatsApp**: escala (mês ou dia) e compromissos com escala vão com a imagem. No celular abre o Compartilhar com imagem e texto; no computador aparece a imagem e as opções: Compartilhar do Windows (imagem e texto juntos), copiar a imagem e abrir o WhatsApp (colar com Ctrl+V) ou baixar
 - **Mídias**: fotos e artes guardadas no Google Drive da igreja, na **qualidade original** e sem limite de quantidade (o limite é o espaço do Drive, mostrado no topo). **Álbuns** por data e tema (tema e tipo editáveis: Culto, Santa Ceia, Evento, Batismo, Jovens, Conferência ou outro), ligados à agenda: ao criar, o site sugere o compromisso do dia, e o compromisso mostra o álbum dele. Filtros por tipo e ano e busca. **Arquivos da igreja** para logos e artes de uso fixo. Subir várias fotos de uma vez (ou arrastar para o álbum), tela cheia com setas e deslizar, baixar, mover entre álbuns, escolher capa, apagar (vai para a lixeira do Drive) e **enviar no WhatsApp** (celular: abre o compartilhar com a foto; computador: baixa o original para anexar). Arquivos acima de 20 MB (vídeos longos) vão direto pelo Drive, no botão "Abrir no Drive"; o que for colocado direto no Drive também aparece no site. As pastas "Mídias CNC Church / Arquivos da igreja / Álbuns" são criadas sozinhas. Precisa do script versão 3 (passos em "Atualizar o script para Mídias")
 - **Script da planilha flexível (versão 2)**: cria sozinho as colunas de campos novos e as abas de listas novas que o site passar a usar, sem apagar nem reordenar nada do que existe. Depois de instalar esta versão, mudanças comuns no site não precisam de nova atualização do script
 - A agenda, a foto e a pergunta "Já está servindo na CNC?" só ficam guardadas depois de atualizar o script da planilha com o `backend/planilha-google.gs` atual (Extensões > Apps Script, colar, Salvar; depois Implantar > Gerenciar implantações > Editar > Nova versão > Implantar)
@@ -64,12 +65,18 @@ Sem este passo, cada aparelho guarda só as próprias fichas. Com ele, todos vee
    e envie a alteração para o GitHub.
 6. Abra o site: embaixo da página inicial deve aparecer "Dados guardados na planilha da igreja", com a bolinha verde.
 
-### Atualizar o script para Mídias (versão 3)
+### Atualizar o script (versão 3: Mídias + atualização automática)
 
-1. Abra a planilha "CNC Church - Membros" > **Extensões > Apps Script**.
-2. Apague todo o código, cole o conteúdo atual de `backend/planilha-google.gs` e clique em **Salvar**.
-3. No alto, escolha a função **autorizarDrive** e clique em **Executar**. Autorize (se aparecer "Google não verificou o app": **Avançado > Acessar ... (não seguro)** > **Permitir**). Isso dá ao script permissão de usar o Drive e cria as pastas.
-4. **Implantar > Gerenciar implantações** > lápis (**Editar**) > Versão: **Nova versão** > **Implantar**. O endereço `/exec` continua o mesmo.
+Esta é a última vez que o script precisa ser colado à mão. Depois dela, quando houver versão nova, aparece no Início o aviso **"Tem atualização do script da planilha"** com o botão **Atualizar agora**.
+
+1. Ligue a chave (uma vez só): abra script.google.com/home/usersettings e ligue **API do Google Apps Script**.
+2. Abra a planilha "CNC Church - Membros" > **Extensões > Apps Script**.
+3. Apague todo o código, cole o conteúdo de `backend/planilha-google.gs` e clique em **Salvar**.
+4. Na engrenagem **Configurações do projeto**, marque **Mostrar arquivo de manifesto "appsscript.json" no editor**. Volte ao **Editor** (`< >`), abra `appsscript.json`, apague tudo, cole o conteúdo de `backend/appsscript.json` e clique em **Salvar**.
+5. No alto, escolha a função **autorizarDrive** e clique em **Executar** > **Revisar permissões** > sua conta > (se aparecer o aviso: **Avançado > Acessar ... (não seguro)**) > **Permitir**. No registro deve aparecer "Atualização automática: LIGADA".
+6. **Implantar > Gerenciar implantações** > lápis (**Editar**) > Versão: **Nova versão** > **Implantar**. O endereço `/exec` continua o mesmo.
+
+Como funciona a atualização automática: o script baixa o código novo do GitHub deste projeto (só deste endereço), confere se não tem erro, instala, cria uma versão nova e passa o site para ela. Para voltar atrás: **Implantar > Gerenciar implantações > Editar** e escolha a versão anterior. Quem muda o script: aumente `VERSAO` em `backend/planilha-google.gs` e `VERSAO_SCRIPT` em `js/app.js`.
 
 O script confere usuário e senha a cada pedido: quem tiver só o endereço do script não consegue ler as fichas.
 

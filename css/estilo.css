@@ -1233,3 +1233,11 @@ body.md-vendo{overflow:hidden}
 .area-ativa{display:inline-flex;align-items:center;gap:8px;background:#EEF3FC;color:var(--azul);border-radius:999px;padding:5px 6px 5px 12px;margin-right:8px;text-transform:none;letter-spacing:0;font-size:13px}
 .area-ativa b{color:var(--marinho)}
 #area-limpar{border:0;background:#fff;color:var(--azul);width:24px;height:24px;border-radius:50%;font:900 15px Montserrat,sans-serif;line-height:1;cursor:pointer}
+/* aviso de atualização do script (topo do Início) */
+.aviso-script{margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:18px;padding:12px 14px 12px 18px;color:#E6EEFF;font-size:14px;font-weight:600;line-height:1.45;max-width:760px;position:relative;z-index:1}
+.aviso-script[hidden]{display:none}
+.aviso-script span{flex:1;min-width:220px}
+.aviso-script b{color:#fff}
+.aviso-script a{color:#fff;font-weight:800}
+/* WhatsApp com imagem */
+.wz-previa{display:block;max-width:100%;max-height:34vh;margin:0 auto 14px;border-radius:14px;box-shadow:0 10px 24px -16px rgba(14,31,77,.6)}
