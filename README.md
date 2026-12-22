@@ -65,18 +65,17 @@ Sem este passo, cada aparelho guarda só as próprias fichas. Com ele, todos vee
    e envie a alteração para o GitHub.
 6. Abra o site: embaixo da página inicial deve aparecer "Dados guardados na planilha da igreja", com a bolinha verde.
 
-### Atualizar o script (versão 3: Mídias + atualização automática)
+### Atualizar o script (carregador: cole uma vez só)
 
-Esta é a última vez que o script precisa ser colado à mão. Depois dela, quando houver versão nova, aparece no Início o aviso **"Tem atualização do script da planilha"** com o botão **Atualizar agora**.
+No Apps Script fica só o **carregador** (`backend/carregador.gs`). Ele busca o código de verdade (`backend/planilha-google.gs`) aqui no GitHub e roda. Cada mudança publicada no GitHub chega sozinha na planilha em até 10 minutos, sem colar nada nem publicar nova versão. Se o GitHub sair do ar ou vier código com erro, o carregador continua com a última versão boa.
 
-1. Ligue a chave (uma vez só): abra script.google.com/home/usersettings e ligue **API do Google Apps Script**.
-2. Abra a planilha "CNC Church - Membros" > **Extensões > Apps Script**.
-3. Apague todo o código, cole o conteúdo de `backend/planilha-google.gs` e clique em **Salvar**.
-4. Na engrenagem **Configurações do projeto**, marque **Mostrar arquivo de manifesto "appsscript.json" no editor**. Volte ao **Editor** (`< >`), abra `appsscript.json`, apague tudo, cole o conteúdo de `backend/appsscript.json` e clique em **Salvar**.
-5. No alto, escolha a função **autorizarDrive** e clique em **Executar** > **Revisar permissões** > sua conta > (se aparecer o aviso: **Avançado > Acessar ... (não seguro)**) > **Permitir**. No registro deve aparecer "Atualização automática: LIGADA".
-6. **Implantar > Gerenciar implantações** > lápis (**Editar**) > Versão: **Nova versão** > **Implantar**. O endereço `/exec` continua o mesmo.
+1. Abra a planilha "CNC Church - Membros" > **Extensões > Apps Script**.
+2. Em **Código.gs**: apague tudo, cole o conteúdo de `backend/carregador.gs` e **Salvar**.
+3. Em **appsscript.json** (se não aparecer: engrenagem **Configurações do projeto** > marcar **Mostrar arquivo de manifesto "appsscript.json" no editor**): apague tudo, cole `backend/appsscript.json` e **Salvar**.
+4. Escolha a função **autorizarDrive** > **Executar** > **Revisar permissões** > sua conta > **Avançado > Acessar ... (não seguro)** > **Permitir**.
+5. **Implantar > Gerenciar implantações** > lápis (**Editar**) > Versão: **Nova versão** > **Implantar**. O endereço `/exec` continua o mesmo.
 
-Como funciona a atualização automática: o script baixa o código novo do GitHub deste projeto (só deste endereço), confere se não tem erro, instala, cria uma versão nova e passa o site para ela. Para voltar atrás: **Implantar > Gerenciar implantações > Editar** e escolha a versão anterior. Quem muda o script: aumente `VERSAO` em `backend/planilha-google.gs` e `VERSAO_SCRIPT` em `js/app.js`.
+Para puxar o código novo na hora (sem esperar 10 minutos): no site, botão **Atualizar agora** do aviso no Início, ou no Apps Script rode **atualizarAgora**. Quem muda o script: aumente `VERSAO` em `backend/planilha-google.gs` e `VERSAO_SCRIPT` em `js/app.js`. Se um dia precisar de uma permissão nova do Google (ex.: Gmail), aí sim será preciso mudar o `appsscript.json` e autorizar de novo.
 
 O script confere usuário e senha a cada pedido: quem tiver só o endereço do script não consegue ler as fichas.
 

@@ -3,13 +3,16 @@
  * Script da planilha Google que guarda as fichas, a agenda e o que mais o site precisar.
  * Como instalar: veja o README.md (passo "Ligar a planilha Google").
  *
+ * Este arquivo NÃO é colado no Apps Script: lá fica só o backend/carregador.gs, que busca este código
+ * no GitHub (guarda uma cópia por 10 minutos) e roda. Assim o script se atualiza sozinho a cada mudança aqui.
+ *
  * Versão flexível: quando o site passar a mandar um campo novo, o script cria a coluna sozinho
  * no fim do cabeçalho; quando o site usar uma lista nova (ex.: "Ministérios"), o script cria a aba.
  * Assim, mudanças comuns no site não exigem atualizar este script de novo.
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 4;
+const VERSAO = 5;
 const USUARIO = 'CNC';
 const SENHA = 'Jesus';
 
@@ -40,9 +43,10 @@ function doPost(e) {
     } else if (acao === 'entrar') {
       resposta = { ok: true };
     } else if (acao === 'info') {
-      resposta = { ok: true, versao: VERSAO, autoAtualiza: true };
+      resposta = { ok: true, versao: VERSAO, autoAtualiza: typeof CNC_CARREGADOR !== 'undefined' };
     } else if (acao === 'scriptAtualizar') {
-      resposta = atualizarScript_(pedido.implantacao);
+      if (typeof CNC_CARREGADOR === 'undefined') throw new Error('CARREGADOR: falta colar o carregador no Apps Script (passo a passo no README).');
+      resposta = { ok: true, versao: CNC_CARREGADOR.recarregar(), atualizado: true };
     // membros
     } else if (acao === 'listar') {
       resposta = { ok: true, registros: listar_('Membros') };
@@ -182,17 +186,10 @@ function excluir_(nome, id) {
  * ===================================================================== */
 const MIDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB por arquivo enviado pelo site
 
-// Rode esta função uma vez no editor (botão Executar): dá as permissões (Drive e atualização automática),
-// cria as pastas das mídias e confere se a atualização automática está ligada.
+// Rode esta função uma vez no editor (botão Executar) para dar permissão ao Drive e criar as pastas.
 function autorizarDrive() {
   const p = pastasMidia_();
   Logger.log('Pronto! Pasta das mídias: ' + DriveApp.getFolderById(p.raiz).getUrl());
-  try {
-    api_('get', 'https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/content');
-    Logger.log('Atualização automática: LIGADA. Daqui para frente o site atualiza este script sozinho.');
-  } catch (e) {
-    Logger.log('Atualização automática ainda DESLIGADA: ' + e.message);
-  }
 }
 
 function pastaGuardada_(chave, nome, mae) {
@@ -337,94 +334,4 @@ function midia_(acao, pedido) {
     return { ok: true, nome: a.getName(), tipo: a.getMimeType(), dados: Utilities.base64Encode(a.getBlob().getBytes()) };
   }
   throw new Error('Ação desconhecida.');
-}
-
-
-/* =====================================================================
- * ATUALIZAÇÃO AUTOMÁTICA
- * O site pede "scriptAtualizar": o script baixa a versão nova deste arquivo (e do appsscript.json)
- * do GitHub da CNC, confere, instala, cria uma versão nova e passa a implantação do site para ela.
- * Só aceita código deste endereço fixo. Para voltar atrás: Implantar > Gerenciar implantações >
- * Editar > escolha a versão anterior > Implantar.
- * Precisa (uma vez): a chave "API do Google Apps Script" ligada em script.google.com/home/usersettings.
- * ===================================================================== */
-const IMPLANTACAO_SITE = 'AKfycbynPAVEG_qQ-QPc7fwvtLJpVIz0ZsgyG6h9Tz5c4_z83GAXZdDPlMJO4ahOXv-qhzl4'; // a implantação que o site usa (o código do endereço /exec)
-const ENDERECO_CODIGO = 'https://raw.githubusercontent.com/gilbertjroliveira-blip/cnc-cadastro/main/backend/';
-
-function api_(metodo, url, corpo) {
-  const op = { method: metodo, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
-  if (corpo) { op.contentType = 'application/json'; op.payload = JSON.stringify(corpo); }
-  const r = UrlFetchApp.fetch(url, op);
-  const txt = r.getContentText();
-  let j = {};
-  try { j = JSON.parse(txt || '{}'); } catch (e) {}
-  if (r.getResponseCode() >= 300) {
-    const msg = (j.error && j.error.message) || txt.slice(0, 200);
-    if (/not enabled|has not been used|disabled|usersettings/i.test(msg)) {
-      throw new Error('API_DESLIGADA: ligue a chave "API do Google Apps Script" em script.google.com/home/usersettings (Google: ' + msg + ')');
-    }
-    if (/insufficient|scope|permission/i.test(msg)) {
-      throw new Error('PERMISSAO: abra o Apps Script, rode "autorizarDrive" e clique em Permitir (Google: ' + r.getResponseCode() + ' ' + metodo.toUpperCase() + ' ' + url.replace(/^.*\/projects\/[^/]+/, '') + ' – ' + msg + ')');
-    }
-    throw new Error('O Google respondeu: ' + msg);
-  }
-  return j;
-}
-
-// PLANO B: rode esta função no editor (escolha "atualizarAgora" e clique em Executar).
-// Ela baixa a versão nova do GitHub, instala e publica, sem precisar copiar e colar nada.
-function atualizarAgora() {
-  try {
-    const r = atualizarScript_('');
-    Logger.log(r.atualizado ? 'Pronto! Script atualizado e publicado na versão ' + r.versao + '.' : 'Já está na versão mais nova (' + r.versao + ').');
-  } catch (e) {
-    Logger.log('Não consegui atualizar: ' + e.message);
-  }
-}
-
-function baixarTexto_(url) {
-  const r = UrlFetchApp.fetch(url + '?t=' + Date.now(), { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error('Não consegui baixar o código novo do GitHub (' + r.getResponseCode() + '). Nada foi mudado.');
-  return r.getContentText();
-}
-
-function atualizarScript_(implantacao) {
-  const trava = LockService.getScriptLock();
-  if (!trava.tryLock(20000)) throw new Error('Já tem uma atualização em andamento. Tente de novo em 1 minuto.');
-  try {
-    const codigo = baixarTexto_(ENDERECO_CODIGO + 'planilha-google.gs');
-    const manifesto = baixarTexto_(ENDERECO_CODIGO + 'appsscript.json');
-    const m = codigo.match(/^const VERSAO = (\d+);/m);
-    if (!m || codigo.indexOf('function doPost(') < 0 || codigo.indexOf('function atualizarScript_(') < 0) {
-      throw new Error('O código do GitHub não parece o script da CNC. Nada foi mudado.');
-    }
-    const nova = Number(m[1]);
-    if (nova <= VERSAO) return { ok: true, versao: VERSAO, atualizado: false };
-    try { new Function(codigo); JSON.parse(manifesto); }
-    catch (e) { throw new Error('O código novo tem um erro (' + e.message + '). Nada foi mudado.'); }
-
-    const id = ScriptApp.getScriptId();
-    const base = 'https://script.googleapis.com/v1/projects/' + id;
-    // qual implantação o site usa (o código do endereço /exec)
-    const lista = (api_('get', base + '/deployments').deployments || [])
-      .filter(d => d.deploymentConfig && d.deploymentConfig.versionNumber);
-    const alvo = lista.find(d => d.deploymentId === (implantacao || IMPLANTACAO_SITE)) || (lista.length === 1 ? lista[0] : null);
-    if (!alvo) throw new Error('Não achei a implantação do site. Nada foi mudado.');
-
-    const atual = api_('get', base + '/content').files || [];
-    const nomeCodigo = (atual.find(f => f.type === 'SERVER_JS') || {}).name || 'Código';
-    const outros = atual.filter(f => f.type === 'HTML'); // páginas HTML (se houver) continuam
-    api_('put', base + '/content', { files: [
-      { name: 'appsscript', type: 'JSON', source: manifesto },
-      { name: nomeCodigo, type: 'SERVER_JS', source: codigo }
-    ].concat(outros) });
-    const v = api_('post', base + '/versions', { description: 'Versão ' + nova + ' (atualizada pelo site)' });
-    api_('put', base + '/deployments/' + alvo.deploymentId, { deploymentConfig: {
-      scriptId: id, versionNumber: v.versionNumber, manifestFileName: 'appsscript',
-      description: 'Versão ' + nova + ' (atualizada pelo site)'
-    } });
-    return { ok: true, versao: nova, atualizado: true };
-  } finally {
-    trava.releaseLock();
-  }
 }

@@ -1328,7 +1328,7 @@ $('#esc-fixos').addEventListener('click', () => {
 
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
-const VERSAO_SCRIPT = 4;
+const VERSAO_SCRIPT = 5;
 let scriptInfo = {};
 async function verificarScript() {
   if (!NUVEM) return;
@@ -1340,9 +1340,9 @@ function desenharAvisoScript(msg) {
   const atrasado = (scriptInfo.versao || 0) < VERSAO_SCRIPT;
   el.hidden = !atrasado && !msg;
   if (el.hidden) return;
-  el.innerHTML = msg || (scriptInfo.autoAtualiza
+  el.innerHTML = msg || (scriptInfo.autoAtualiza && scriptInfo.versao >= 5
     ? `<span><b>Tem atualização do script da planilha</b> (versão ${scriptInfo.versao} → ${VERSAO_SCRIPT}).</span><button type="button" class="pilula branco peq" data-atualizar-script>Atualizar agora</button>`
-    : `<span><b>Falta colar o script novo da planilha</b> (versão ${scriptInfo.versao || 1} → ${VERSAO_SCRIPT}). Passo a passo no README, em “Atualizar o script”.</span>`);
+    : `<span><b>Falta colar o carregador do script da planilha</b> (uma vez só; depois ele se atualiza sozinho). Passo a passo no README, em “Atualizar o script”.</span>`);
 }
 async function atualizarScript(btn) {
   carregando(btn, true);
