@@ -213,7 +213,6 @@ function desenharNumeros() {
   requestAnimationFrame(() => $$('.mosaico .barra-p i, .m-areas .area-barra i').forEach(i => i.style.width = i.dataset.w + '%'));
 }
 /* áreas em que as pessoas servem na CNC (campo "Em qual área atua na CNC?") */
-const AREAS_PADRAO = ['Louvor', 'Recepção', 'Interseção', 'Ofertório', 'Intercessão', 'Mídia', 'Som', 'Infantil', 'Jovens', 'Diaconato', 'Dança', 'Limpeza', 'Cozinha'];
 const separarAreas = t => String(t || '').split(/\s*(?:[,;\/+]|\se\s)\s*/i).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
 function contarAreas() {
   const mapa = new Map();
@@ -229,7 +228,6 @@ function contarAreas() {
 function desenharAreas() {
   const servem = registros.filter(estaServindo), membros = registros.filter(ehMembro).length;
   const areas = contarAreas(), maior = Math.max(1, ...areas.map(a => a.n));
-  $('#areas-cnc').innerHTML = [...new Set([...AREAS_PADRAO, ...areas.filter(a => !a.semArea).map(a => a.nome)])].map(a => `<option value="${esc(a)}">`).join('');
   $('#m-areas').innerHTML = `<div class="m-cab"><h3>Onde servem na CNC</h3><span>${servem.length ? `${plural(servem.length, '1 pessoa servindo', servem.length + ' pessoas servindo')}${membros ? ` · ${pct(servem.filter(ehMembro).length, membros)}% dos membros` : ''}` : ''}</span></div>
     ${areas.length ? `<div class="areas-grade">${areas.map(a => `<button type="button" class="area ${a.semArea ? 'sem' : ''}" data-filtro="servindo" title="Ver quem serve na CNC">
       <span class="area-nome">${esc(a.nome)}</span><strong>${a.n}</strong>
@@ -471,6 +469,77 @@ function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); 
 
 /* ---------- ficha ---------- */
 const form = $('#form-ficha');
+/* ---------- várias opções em etiquetas coloridas (escalas e cargo) ---------- */
+const ESCALAS = ['Diácono', 'Recepção', 'Intercessão', 'Ofertório', 'Mídia', 'Projeção'];
+const CARGOS = ['Diácono', 'Diaconisa', 'Pastor', 'Pastora'];
+const COR_ETIQUETA = {diacono: 'c1', diaconisa: 'c1', recepcao: 'c2', intercessao: 'c3', intersecao: 'c3', ofertorio: 'c4', midia: 'c5', projecao: 'c6', pastor: 'c7', pastora: 'c7'};
+const corEtiqueta = t => COR_ETIQUETA[semAcento(t).replace(/\s+/g, '')] || 'c0';
+function montarEtiquetas(el, opcoes) {
+  const oculto = el.querySelector('input[type=hidden]'), lista = el.querySelector('.et-lista'), dig = el.querySelector('.et-digita'), menu = el.querySelector('.et-menu');
+  const valores = () => separarAreas(oculto.value);
+  const canon = t => opcoes.find(o => semAcento(o) === semAcento(t)) || t.trim().replace(/\s+/g, ' ');
+  const gravar = vs => {
+    oculto.value = [...new Map(vs.map(v => [semAcento(v), v])).values()].join(', ');
+    desenhar(); el.dispatchEvent(new Event('change', {bubbles: true}));
+  };
+  function desenharMenu() {
+    const ja = valores().map(semAcento), t = semAcento(dig.value), livre = dig.value.trim().replace(/\s+/g, ' ');
+    const ops = opcoes.filter(o => !ja.includes(semAcento(o)) && semAcento(o).includes(t));
+    const extra = livre && !opcoes.some(o => semAcento(o) === t) && !ja.includes(t)
+      ? `<button type="button" class="et-op" data-poe="${esc(livre)}"><span class="et c0">${esc(livre)}</span><small>adicionar</small></button>` : '';
+    menu.innerHTML = ops.map(o => `<button type="button" class="et-op" data-poe="${esc(o)}"><span class="et ${corEtiqueta(o)}">${esc(o)}</span></button>`).join('') + extra
+      || '<div class="et-vazio">Todas as opções já foram escolhidas</div>';
+  }
+  function desenhar() {
+    lista.innerHTML = valores().map(v => `<span class="et ${corEtiqueta(v)}">${esc(v)}<button type="button" data-tira="${esc(v)}" aria-label="Remover ${esc(v)}">&times;</button></span>`).join('');
+    dig.placeholder = valores().length ? 'Adicionar' : 'Escolha ou digite';
+    if (!menu.hidden) desenharMenu();
+  }
+  const abrir = () => { menu.hidden = false; el.classList.add('aberto'); desenharMenu(); };
+  const fechar = () => { menu.hidden = true; el.classList.remove('aberto'); };
+  el.addEventListener('click', e => {
+    const tira = e.target.closest('[data-tira]');
+    if (tira) { gravar(valores().filter(v => v !== tira.dataset.tira)); return; }
+    const poe = e.target.closest('[data-poe]');
+    if (poe) { dig.value = ''; gravar([...valores(), canon(poe.dataset.poe)]); desenharMenu(); dig.focus(); return; }
+    if (e.target.closest('.et-seta')) { menu.hidden ? abrir() : fechar(); return; }
+    if (e.target.closest('.et-caixa')) { dig.focus(); abrir(); }
+  });
+  dig.addEventListener('input', abrir);
+  dig.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      const p = menu.hidden ? null : menu.querySelector('[data-poe]');
+      if (dig.value.trim() && p) { const v = p.dataset.poe; dig.value = ''; gravar([...valores(), canon(v)]); desenharMenu(); }
+    } else if (e.key === 'Backspace' && !dig.value && valores().length) gravar(valores().slice(0, -1));
+    else if (e.key === 'Escape') fechar();
+    else if (e.key === 'ArrowDown') abrir();
+  });
+  document.addEventListener('click', e => { if (!e.composedPath().includes(el)) fechar(); });
+  el.desenhar = desenhar;
+  desenhar();
+}
+montarEtiquetas($('#et-areas'), ESCALAS);
+montarEtiquetas($('#et-cargo'), CARGOS);
+/* restrição de dia por escala: guardada como texto, ex.: "Recepção: só domingo; Ofertório: só quinta" */
+const DIAS_REST = [['', 'Quinta e domingo'], ['só quinta', 'Só quinta'], ['só domingo', 'Só domingo']];
+const lerRestricoes = t => Object.fromEntries(String(t || '').split(';').map(x => x.split(':'))
+  .filter(p => p.length === 2 && p[1].trim()).map(([a, d]) => [semAcento(a), d.trim().toLowerCase()]));
+function gravarRestricoes(r) {
+  form.restricoes.value = separarAreas(form.servindoQual.value).filter(a => r[semAcento(a)]).map(a => `${a}: ${r[semAcento(a)]}`).join('; ');
+}
+function desenharRestricoes() {
+  const areas = separarAreas(form.servindoQual.value), r = lerRestricoes(form.restricoes.value);
+  gravarRestricoes(r); // tira as restrições de escalas que foram removidas
+  $('#restricoes').hidden = !areas.length;
+  $('#restricoes-lista').innerHTML = areas.map(a => `<div class="rest-linha"><span class="et ${corEtiqueta(a)}">${esc(a)}</span><div class="rest-dias">${
+    DIAS_REST.map(([v, t]) => `<button type="button" data-area="${esc(a)}" data-dia="${v}" class="${(r[semAcento(a)] || '') === v ? 'ativo' : ''}">${t}</button>`).join('')}</div></div>`).join('');
+}
+$('#restricoes-lista').addEventListener('click', e => {
+  const b = e.target.closest('[data-dia]'); if (!b) return;
+  const r = lerRestricoes(form.restricoes.value); r[semAcento(b.dataset.area)] = b.dataset.dia;
+  gravarRestricoes(r); desenharRestricoes();
+});
 // "Já está servindo na CNC?" só para membros; "Tem interesse em servir?" some para quem já serve
 const marcadoForm = nome => form.querySelector(`input[name="${nome}"]:checked`)?.value;
 function atualizarCaminhada() {
@@ -480,6 +549,8 @@ function atualizarCaminhada() {
 }
 function atualizarQual() {
   atualizarCaminhada();
+  $$('.etiquetas').forEach(el => el.desenhar && el.desenhar());
+  desenharRestricoes();
   $$('.qual').forEach(q => {
     const marcado = form.querySelector(`input[name="${q.dataset.se}"]:checked`);
     q.classList.toggle('ver', marcado?.value === 'Sim');
@@ -496,6 +567,7 @@ function novaFicha() {
   $('#carimbo').textContent = '';
   $('#ficha-niver').hidden = true;
   form.foto.value = '';
+  for (const n of ['servindoQual', 'cargoQual', 'restricoes']) form[n].value = ''; // campos escondidos não voltam com o reset
   mostrarFoto();
   atualizarQual();
   atualizarPrevia();
@@ -589,7 +661,7 @@ form.addEventListener('submit', async e => {
   // perguntas escondidas não valem: quem não é membro não serve na CNC; quem já serve não precisa da pergunta de interesse
   if (dados.situacao !== 'Membro') dados.servindoCNC = '';
   if (dados.servindoCNC === 'Sim') dados.interesseServir = '';
-  for (const [p, q] of [['serviuMinisterio', 'ministerioAnterior'], ['servindoCNC', 'servindoQual'], ['cargo', 'cargoQual'], ['interesseServir', 'interesseQual']])
+  for (const [p, q] of [['serviuMinisterio', 'ministerioAnterior'], ['servindoCNC', 'servindoQual'], ['servindoCNC', 'restricoes'], ['servindoCNC', 'restricoesObs'], ['cargo', 'cargoQual'], ['interesseServir', 'interesseQual']])
     if (dados[p] !== 'Sim') dados[q] = '';
   const anterior = registros.find(r => r.id === dados.id) || {};
   const reg = {...anterior, ...dados};
@@ -631,7 +703,7 @@ $('#veu-sim').addEventListener('click', async () => {
 /* ---------- exportar ---------- */
 $('#btn-exportar').addEventListener('click', () => {
   const cols = [['nome','Nome completo'],['nascimento','Data de nascimento'],['telefone','Telefone / WhatsApp'],['estadoCivil','Estado civil'],
-    ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],['servindoCNC','Já está servindo na CNC'],['servindoQual','Área em que serve na CNC'],
+    ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],['servindoCNC','Já está servindo na CNC'],['servindoQual','Escalas em que serve na CNC'],['restricoes','Restrição de dia'],['restricoesObs','Outra restrição'],
     ['cargo','Cargo eclesiástico'],['cargoQual','Qual cargo'],['interesseServir','Interesse em servir'],['interesseQual','Qual ministério (interesse)'],
     ['situacao','Situação'],['observacoes','Observações'],['criadoEm','Cadastrado em']];
   const cel = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';

@@ -176,9 +176,17 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
                   <label><input type="radio" name="servindoCNC" value="Sim"><span>Sim</span></label>
                   <label><input type="radio" name="servindoCNC" value="Não"><span>Não</span></label>
                 </div>
-                <div class="qual" data-se="servindoCNC"><label for="f-servqual">Em qual área atua na CNC?</label>
-                  <input type="text" id="f-servqual" name="servindoQual" list="areas-cnc" autocomplete="off" placeholder="Ex.: Louvor, Recepção, Mídia">
-                  <datalist id="areas-cnc"></datalist></div></div>
+                <div class="qual" data-se="servindoCNC"><label for="et-areas-digita">Em quais escalas serve? (pode escolher mais de uma)</label>
+                  <div class="etiquetas" id="et-areas">
+                    <input type="hidden" name="servindoQual" id="f-servqual">
+                    <div class="et-caixa"><span class="et-lista"></span><input type="text" class="et-digita" id="et-areas-digita" autocomplete="off" placeholder="Escolha ou digite"><button type="button" class="et-seta" aria-label="Abrir as opções"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+                    <div class="et-menu" hidden></div></div>
+                  <div class="restricoes" id="restricoes" hidden>
+                    <span class="fc-rot">Restrição de dia (cultos de quinta e domingo)</span>
+                    <input type="hidden" name="restricoes" id="f-restricoes">
+                    <div id="restricoes-lista"></div>
+                    <input type="text" id="f-restricoes-obs" name="restricoesObs" autocomplete="off" placeholder="Outra restrição (opcional). Ex.: não pode no 1º domingo do mês">
+                  </div></div></div>
               <div class="fc-campo"><span class="fc-rot">Já foi batizado nas águas?</span>
                 <div class="opcoes" role="radiogroup">
                   <label><input type="radio" name="batizado" value="Sim"><span>Sim</span></label>
@@ -196,8 +204,11 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
                   <label><input type="radio" name="cargo" value="Sim"><span>Sim</span></label>
                   <label><input type="radio" name="cargo" value="Não"><span>Não</span></label>
                 </div>
-                <div class="qual" data-se="cargo"><label for="f-cargo">Se sim, qual?</label>
-                  <input type="text" id="f-cargo" name="cargoQual" placeholder="Ex.: Diácono, Presbítero, Pastor"></div></div>
+                <div class="qual" data-se="cargo"><label for="et-cargo-digita">Se sim, qual?</label>
+                  <div class="etiquetas" id="et-cargo">
+                    <input type="hidden" name="cargoQual" id="f-cargo">
+                    <div class="et-caixa"><span class="et-lista"></span><input type="text" class="et-digita" id="et-cargo-digita" autocomplete="off" placeholder="Escolha ou digite"><button type="button" class="et-seta" aria-label="Abrir as opções"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+                    <div class="et-menu" hidden></div></div></div></div>
               <div class="fc-campo" id="campo-interesse"><span class="fc-rot">Tem interesse em servir em algum ministério na CNC Church?</span>
                 <div class="opcoes">
                   <label><input type="radio" name="interesseServir" value="Sim"><span>Sim</span></label>
