@@ -1028,6 +1028,7 @@ function desenharEscala() {
   $('#esc-mes-nome').textContent = `${MESES[agMes]} ${agAno}`;
   desenharStatus(); indicadorSalvando();
   $('#esc-publicar').disabled = !itens.length; $('#esc-sortear').disabled = !itens.length;
+  $('#esc-limpar').disabled = !itens.some(c => Object.values(lerEscala(c)).some(l => l.length));
   $('#ag-escala').innerHTML = itens.length
     ? `<div class="esc-cabeca"><span>Culto</span>${FUNCOES.map(f => `<span>${f}</span>`).join('')}</div>${itens.map(linhaEscala).join('')}`
     : `<div class="vazio esc-vazio"><b>Nenhum culto em ${MESES[agMes].toLowerCase()} ainda.</b><br>Clique em <b>Montar mês</b> para criar as quintas, os domingos e a Santa Ceia de uma vez.</div>`;
@@ -1238,6 +1239,30 @@ $('#esc-sortear').addEventListener('click', () => {
     const {vagas, mudou} = sortearEscala(modo, qtd);
     fecharFolha(); desenharAgenda();
     aviso(mudou ? `Escala sorteada!${vagas ? ` ${plural(vagas, '1 vaga ficou', vagas + ' vagas ficaram')} sem ninguém: faltam pessoas nessas escalas.` : ''}` : 'Nada para sortear: as vagas já estão preenchidas.');
+  });
+});
+
+/* ---------- limpar a escala do mês ---------- */
+function limparEscala(manterTravados) {
+  let tirados = 0;
+  for (const c of itensEscala()) {
+    const e = lerEscala(c), antes = c.escala || '';
+    for (const f of Object.keys(e)) { const fica = manterTravados ? e[f].filter(x => x.t) : []; tirados += e[f].length - fica.length; e[f] = fica; }
+    if (escalaTexto(e) !== antes) gravarEscala(c, e);
+  }
+  return tirados;
+}
+$('#esc-limpar').addEventListener('click', () => {
+  let total = 0, travados = 0;
+  for (const c of itensEscala()) for (const l of Object.values(lerEscala(c))) { total += l.length; travados += l.filter(x => x.t).length; }
+  if (!total) { aviso('A escala deste mês já está vazia.'); return; }
+  abrirFolha(cabFolha('Limpar escala', `Tira ${plural(total, 'o nome', 'os ' + total + ' nomes')} de ${MESES[agMes].toLowerCase()}. Os dias e eventos continuam; depois você clica em <b>Gerar aleatório</b> ou coloca à mão.`)
+    + (travados ? `<label class="esc-marca"><input type="checkbox" id="lp-travados"> Manter ${plural(travados, 'o nome travado', 'os ' + travados + ' nomes travados')} 🔒</label>` : '')
+    + `<div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="button" class="pilula peq esc-perigo" id="lp-ir">Limpar escala do mês</button></div>`);
+  $('#lp-ir').addEventListener('click', () => {
+    const n = limparEscala(!!$('#lp-travados')?.checked);
+    fecharFolha(); desenharAgenda();
+    aviso(`Escala de ${MESES[agMes].toLowerCase()} limpa: ${plural(n, '1 nome tirado', n + ' nomes tirados')}.`);
   });
 });
 

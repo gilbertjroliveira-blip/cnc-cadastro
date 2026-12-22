@@ -807,6 +807,10 @@ table.escala tbody tr:hover td.cancel{box-shadow:inset 0 0 0 2px #F0C2C5}
 .esc-acoes svg{width:18px;height:18px;flex:none}
 .pilula.esc-sorte{background:linear-gradient(135deg,#7C4DFF,#E0457B);color:#fff;box-shadow:0 10px 20px -12px #7C4DFF}
 .pilula.esc-publicar{background:#14724C;color:#fff;box-shadow:0 10px 20px -12px #14724C}
+.pilula.claro.esc-limpar{color:#B3261E;box-shadow:inset 0 0 0 2px #E8A39C}
+.pilula.esc-perigo{background:#C8372D;color:#fff;box-shadow:0 10px 20px -12px #C8372D}
+.esc-marca{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700;cursor:pointer}
+.esc-marca input{width:20px;height:20px;accent-color:var(--azul)}
 .esc-acoes .pilula:disabled{opacity:.45;cursor:not-allowed}
 .esc-grade{display:flex;flex-direction:column;gap:8px}
 .esc-cabeca,.esc-linha{display:grid;grid-template-columns:200px repeat(6,minmax(0,1fr));gap:6px;align-items:center}
