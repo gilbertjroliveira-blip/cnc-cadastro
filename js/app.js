@@ -457,12 +457,13 @@ async function enviarParabens(r) {
     return;
   }
   let copiou = false;
-  try { await navigator.clipboard.write([new ClipboardItem({'image/png': await paraPng(arq)})]); copiou = true; } catch {}
+  if (!celular) try { await navigator.clipboard.write([new ClipboardItem({'image/png': await paraPng(arq)})]); copiou = true; } catch {}
   if (!copiou) { // sem acesso à área de transferência: baixa a foto para anexar
     const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = arq.name; a.click(); URL.revokeObjectURL(a.href);
   }
   if (tel.length >= 10) window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   aviso(copiou ? 'Foto copiada! Na conversa do WhatsApp, cole com Ctrl+V e envie junto com a mensagem.'
+               : celular ? 'A foto foi salva no celular. Na conversa do WhatsApp, toque no clipe 📎, escolha a foto e envie junto com a mensagem.'
                : 'A foto foi baixada. Anexe ela na conversa do WhatsApp e envie junto com a mensagem.');
 }
 function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); desenharAniversariantes(); desenharUltimos(); desenharBuscaRapida(); desenharLista(); desenharAgenda(); desenharProximos(); }
@@ -470,9 +471,9 @@ function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); 
 /* ---------- ficha ---------- */
 const form = $('#form-ficha');
 /* ---------- várias opções em etiquetas coloridas (escalas e cargo) ---------- */
-const ESCALAS = ['Diácono', 'Recepção', 'Intercessão', 'Ofertório', 'Mídia', 'Projeção'];
+const ESCALAS = ['Diácono', 'Recepção', 'Intercessão', 'Ofertório', 'Mídia', 'Projeção', 'Louvor'];
 const CARGOS = ['Diácono', 'Diaconisa', 'Pastor', 'Pastora'];
-const COR_ETIQUETA = {diacono: 'c1', diaconisa: 'c1', recepcao: 'c2', intercessao: 'c3', intersecao: 'c3', ofertorio: 'c4', midia: 'c5', projecao: 'c6', pastor: 'c7', pastora: 'c7'};
+const COR_ETIQUETA = {diacono: 'c1', diaconisa: 'c1', recepcao: 'c2', intercessao: 'c3', intersecao: 'c3', ofertorio: 'c4', midia: 'c5', projecao: 'c6', louvor: 'c8', pastor: 'c7', pastora: 'c7'};
 const corEtiqueta = t => COR_ETIQUETA[semAcento(t).replace(/\s+/g, '')] || 'c0';
 function montarEtiquetas(el, opcoes) {
   const oculto = el.querySelector('input[type=hidden]'), lista = el.querySelector('.et-lista'), dig = el.querySelector('.et-digita'), menu = el.querySelector('.et-menu');
@@ -806,9 +807,10 @@ function itemAgenda(it) {
 }
 function textoCompromisso(c) {
   const d = dataDe(c.data), e = lerEscala(c);
+  const escala = cancelado(c) ? '' : funcoesDo(c, e).filter(f => nomesDe(e[f]).length).map(f => `${rotuloFuncao(f)}: ${nomesDe(e[f]).join(', ')}`).join('\n');
   return [`*${c.titulo}*${cancelado(c) ? ' (NÃO HAVERÁ)' : ''}`, `📅 ${dataLonga(d)}${c.inicio ? ' · ' + horario(c) : ''}`, c.local && `📍 ${c.local}`,
-    c.ministerio && `Ministério: ${c.ministerio}`, c.descricao,
-    !cancelado(c) && (funcoesDo(c, e).filter(f => nomesDe(e[f]).length).map(f => `${rotuloFuncao(f)}: ${nomesDe(e[f]).join(', ')}`).join('\n') || null), '', 'CNC Church · Conectados no céu'].filter(x => x !== false && x != null && x !== undefined).join('\n');
+    c.ministerio && `Ministério: ${c.ministerio}`, (c.descricao || '').trim(), escala]
+    .filter(Boolean).join('\n') + '\n\nCNC Church · Conectados no céu';
 }
 
 function desenharAgenda() {
