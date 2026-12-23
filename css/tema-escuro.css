@@ -325,9 +325,8 @@ html[data-tema=escuro] .painel-topo{background:linear-gradient(160deg,#021547 0%
 html[data-tema=escuro] .topo-raios{background:repeating-conic-gradient(from 90deg at 50% 50%,rgba(142,177,219,.07) 0 2deg,transparent 2deg 8deg)}
 html[data-tema=escuro] .topo-arcos{background:repeating-radial-gradient(circle,transparent 0 15px,rgba(142,177,219,.14) 15px 16px)}
 html[data-tema=escuro] .ceu .luz{background:radial-gradient(closest-side,rgba(95,149,211,.12),transparent)}
-html[data-tema=escuro] .ceu svg{opacity:1}
-html[data-tema=escuro] .ceu .contorno{stroke:#8EB1DB;stroke-opacity:.8}
-html[data-tema=escuro] .ceu .cheia{fill:#22366B;fill-opacity:.9}
+html[data-tema=escuro] .ceu .contorno{stroke:#DCE8FA}
+html[data-tema=escuro] .ceu .cheia{fill:#DCE8FA}
 html[data-tema=escuro] .topo-data{color:#6E8CC0}
 html[data-tema=escuro] .topo-saudacao em,html[data-tema=escuro] .painel-topo h1 em{color:#8EB1DB}
 html[data-tema=escuro] .painel-topo h1{color:#DEDED2}
@@ -382,3 +381,10 @@ html[data-tema=escuro] .eq-sugestoes{background:#0B0C0F;border-color:#1A202B}
 html[data-tema=escuro] .eq-sugestoes button{color:#ECEEF2;border-color:#24262C}
 html[data-tema=escuro] .eq-perfis button.ativo{background:#2B6FE0;border-color:#2B6FE0}
 html[data-tema=escuro] .senha-icone{background:#2A2414}
+/* nuvens: as mesmas que passam no tema branco, um pouco mais claras no fundo escuro */
+html[data-tema=escuro] .ceu svg[style*="opacity:0.04;"]{opacity:0.14!important}
+html[data-tema=escuro] .ceu svg[style*="opacity:0.05;"]{opacity:0.16!important}
+html[data-tema=escuro] .ceu svg[style*="opacity:0.1;"]{opacity:0.27!important}
+html[data-tema=escuro] .ceu svg[style*="opacity:0.14;"]{opacity:0.36!important}
+html[data-tema=escuro] .ceu svg[style*="opacity:0.16;"]{opacity:0.40!important}
+html[data-tema=escuro] .ceu svg[style*="opacity:0.18;"]{opacity:0.45!important}
