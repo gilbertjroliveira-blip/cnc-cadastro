@@ -11,10 +11,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/estilo.css?v=20261223">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261223">
+<script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
+try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
 try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classList.add('logado'); } catch (e) {}</script>
 </head>
 <body>
+<button type="button" class="tema-btn" id="tema-btn" title="Trocar para o tema escuro" aria-label="Trocar tema claro ou escuro">
+  <svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+  <svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+</button>
 <div class="faixa topo"></div><div class="faixa base"></div>
 <div class="fundo">
   <div class="arcos a1"></div><div class="arcos a2"></div>

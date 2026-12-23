@@ -1326,6 +1326,19 @@ $('#esc-fixos').addEventListener('click', () => {
   });
 });
 
+/* ---------- tema claro / escuro (botão no canto superior esquerdo) ---------- */
+function aplicarTema(t) {
+  const escuro = t === 'escuro';
+  if (escuro) document.documentElement.dataset.tema = 'escuro'; else delete document.documentElement.dataset.tema;
+  const b = $('#tema-btn'); if (b) b.title = escuro ? 'Trocar para o tema claro' : 'Trocar para o tema escuro';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = escuro ? '#0A1122' : '#0E1F4D';
+}
+aplicarTema(document.documentElement.dataset.tema);
+$('#tema-btn').addEventListener('click', () => {
+  const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
+  aplicarTema(novo); try { localStorage.setItem('cnc-tema', novo); } catch {}
+});
+
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
 const VERSAO_SCRIPT = 6;

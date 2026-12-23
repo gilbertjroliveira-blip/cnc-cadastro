@@ -1,0 +1,313 @@
+/* TEMA ESCURO — arquivo gerado a partir do estilo.css (cores claras viram escuras).
+   Os ajustes feitos à mão ficam no fim, depois de "AJUSTES". */
+html[data-tema=escuro] body{color:#ECEEF2}
+html[data-tema=escuro] .fundo{background:radial-gradient(circle at 12% 0%, rgba(29,78,186,.16), transparent 45%),
+    radial-gradient(circle at 100% 100%, rgba(29,78,186,.14), transparent 45%),
+    linear-gradient(180deg,#191A1D,#1E1F23)}
+html[data-tema=escuro] .fundo::before{background:repeating-conic-gradient(from 90deg at 50% 50%, rgba(20,21,23,0.75) 0 2deg, transparent 2deg 7deg)}
+html[data-tema=escuro] .espacado{color:#ECEEF2}
+html[data-tema=escuro] .titulo{color:#9DB2E0}
+html[data-tema=escuro] .pilula.claro{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .pilula.perigo{background:#141517;color:#FF8A92}
+html[data-tema=escuro] .cartao{background:#141517;border:1px solid #222327}
+html[data-tema=escuro] .lg-frase{color:#ECEEF2}
+html[data-tema=escuro] .login h2{color:#ECEEF2}
+html[data-tema=escuro] .erro{color:#FF8A92}
+html[data-tema=escuro] .rotulo{color:#ECEEF2}
+html[data-tema=escuro] input[type=text],html[data-tema=escuro] input[type=tel],html[data-tema=escuro] input[type=password],html[data-tema=escuro] input[type=date],html[data-tema=escuro] select,html[data-tema=escuro] textarea{color:#ECEEF2}
+html[data-tema=escuro] .opcoes span{color:#9DB2E0;background:#1B1C1F}
+html[data-tema=escuro] .opcoes input:focus-visible+span{outline:3px solid #293650}
+html[data-tema=escuro] .barra .dentro{background:rgba(20,21,23,0.88);border:1px solid #222327}
+html[data-tema=escuro] nav button:not(.ativo):hover{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .sair{background:#1B1B1F;color:#ECEEF2}
+html[data-tema=escuro] .caixa-busca{background:#191A1D}
+html[data-tema=escuro] .caixa-busca svg{color:#9DB2E0}
+html[data-tema=escuro] .secao-tit h2{color:#ECEEF2}
+html[data-tema=escuro] .secao-tit h2 em{color:#9DB2E0}
+html[data-tema=escuro] .pessoa{background:#141517;border:1px solid #212226;color:#ECEEF2}
+html[data-tema=escuro] .lixo{border:1px solid #482528;background:#141517;color:#FF8A92}
+html[data-tema=escuro] .selo.nao{background:#403521;color:#FFC570}
+html[data-tema=escuro] .selo.batizado{background:#212226;color:#4CD394}
+html[data-tema=escuro] .selo.servir{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .selo.servindo{background:#1F2024;color:#ECEEF2}
+html[data-tema=escuro] .filtros button{background:#141517}
+html[data-tema=escuro] .rodape-form{border-top:2px solid #1C1D20}
+html[data-tema=escuro] .girando{border-top-color:#141517}
+html[data-tema=escuro] .bolinho{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .det-niver{color:#9DB2E0}
+html[data-tema=escuro] .ficha-niver{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .aviso-niver{background:rgba(20,21,23,0.96);border:1px solid #232429;border-left:3px solid #293650}
+html[data-tema=escuro] .aviso-niver small{color:#9DB2E0}
+html[data-tema=escuro] .aviso-niver a{color:#9DB2E0}
+html[data-tema=escuro] .aviso-niver button:hover{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .carregando-app{color:#ECEEF2}
+html[data-tema=escuro] .aviso-niver .enviar-foto{color:#9DB2E0}
+html[data-tema=escuro] .aviso-niver .enviar-foto:hover{color:#ECEEF2}
+html[data-tema=escuro] .pilula.branco{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .caixa-vidro:focus-within{border-color:#141517}
+html[data-tema=escuro] .m-cab h3{color:#ECEEF2}
+html[data-tema=escuro] .m-grande{color:#9DB2E0}
+html[data-tema=escuro] .m-pct b{color:#ECEEF2}
+html[data-tema=escuro] .mosaico .barra-p{background:#1F2024}
+html[data-tema=escuro] .link-ver{color:#9DB2E0}
+html[data-tema=escuro] .rosca-parte{stroke:#9DB2E0}
+html[data-tema=escuro] .rosca strong{color:#ECEEF2}
+html[data-tema=escuro] .legenda button{background:#191A1D;color:#ECEEF2}
+html[data-tema=escuro] .legenda button:hover{background:#1E1F22}
+html[data-tema=escuro] .legenda strong{color:#9DB2E0}
+html[data-tema=escuro] .niver-pessoa .quando{color:#9DB2E0}
+html[data-tema=escuro] .niver-item:not(.hoje):hover{background:#191A1D}
+html[data-tema=escuro] .whats{background:#212226;color:#4CD394}
+html[data-tema=escuro] .niver-item.hoje .whats{background:#141517;color:#4CD394}
+html[data-tema=escuro] .etiqueta.novo{background:#403521;color:#FFC570}
+html[data-tema=escuro] .fc{background:#141517;border:1px solid #222327}
+html[data-tema=escuro] .fc-botao:hover{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .fc-botao.perigo:hover{color:#FF8A92}
+html[data-tema=escuro] .fc .ficha-niver{border-color:#141517}
+html[data-tema=escuro] .fc .ficha-niver .bolinho{border-color:#141517}
+html[data-tema=escuro] .fc-passos a.ativo{background:#141517;color:#9DB2E0;border-color:#141517}
+html[data-tema=escuro] .fc-secao{border-bottom:2px solid #1C1D20}
+html[data-tema=escuro] .fc-tit{color:#ECEEF2}
+html[data-tema=escuro] .fc input[type=text],html[data-tema=escuro] .fc input[type=tel],html[data-tema=escuro] .fc input[type=date],html[data-tema=escuro] .fc select,html[data-tema=escuro] .fc textarea,html[data-tema=escuro] .ag-form input[type=text],html[data-tema=escuro] .ag-form input[type=date],html[data-tema=escuro] .ag-form input[type=time],html[data-tema=escuro] .ag-form select,html[data-tema=escuro] .ag-form textarea{background-color:#191A1D}
+html[data-tema=escuro] .fc input:focus,html[data-tema=escuro] .fc select:focus,html[data-tema=escuro] .fc textarea:focus,html[data-tema=escuro] .ag-form input:focus,html[data-tema=escuro] .ag-form select:focus,html[data-tema=escuro] .ag-form textarea:focus{background-color:#141517}
+html[data-tema=escuro] .ml-tit{color:#ECEEF2}
+html[data-tema=escuro] .ml-lado .filtros button{background:#18191C;color:#ECEEF2}
+html[data-tema=escuro] .ml-lado .filtros button b{color:#9DB2E0}
+html[data-tema=escuro] .ml-lado .filtros button:hover{background:#1D1E21}
+html[data-tema=escuro] .ml-botoes{border-top:2px solid #1C1D20}
+html[data-tema=escuro] .ml-linha .det b{color:#9DB2E0}
+html[data-tema=escuro] .ml-whats{background:#212226;color:#4CD394}
+html[data-tema=escuro] .ag-cal-cab h3{color:#ECEEF2}
+html[data-tema=escuro] .ag-cal-cab button{background:#191A1D;color:#9DB2E0}
+html[data-tema=escuro] .ag-cal-cab button:hover{background:#1F2024}
+html[data-tema=escuro] .ag-d{color:#ECEEF2}
+html[data-tema=escuro] .ag-d:hover{background:#1B1C1F}
+html[data-tema=escuro] .ag-d.hoje{color:#9DB2E0}
+html[data-tema=escuro] .ag-d.sel .m-ev,html[data-tema=escuro] .ag-d.sel .m-ni{background:#141517}
+html[data-tema=escuro] .ag-lado .filtros button{background:#18191C;color:#ECEEF2}
+html[data-tema=escuro] .ag-lado .filtros button b{color:#9DB2E0}
+html[data-tema=escuro] .ag-lado .filtros button:hover{background:#1D1E21}
+html[data-tema=escuro] .ag-abas{background:#191A1D}
+html[data-tema=escuro] .ag-abas button.ativo{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .ag-aviso{background:#403521;color:#FFC470}
+html[data-tema=escuro] .ag-mes-tit{color:#9DB2E0;border-bottom:2px solid #1C1D20}
+html[data-tema=escuro] .ag-abrir{background:#141517;border:2px solid #1F2024}
+html[data-tema=escuro] .ag-tit{color:#ECEEF2}
+html[data-tema=escuro] .ag-escala-linha b{color:#ECEEF2}
+html[data-tema=escuro] .selo.tp-evento{background:#1F2024;color:#ECEEF2}
+html[data-tema=escuro] .selo.tp-reuniao{background:#1E1F22;color:#A693DC}
+html[data-tema=escuro] .selo.tp-ensaio{background:#212226;color:#4CD394}
+html[data-tema=escuro] .selo.tp-outro{background:#1B1B1F}
+html[data-tema=escuro] .selo.tp-aniversario{background:#403521;color:#FFC570}
+html[data-tema=escuro] table.escala thead th{color:#9DB2E0}
+html[data-tema=escuro] table.escala td{background:#191A1D;color:#ECEEF2}
+html[data-tema=escuro] table.escala td.vago{background:#141517}
+html[data-tema=escuro] table.escala td.cancel{background:#1C1D20;color:#FF8A92}
+html[data-tema=escuro] .ag-form-cab h3{color:#ECEEF2}
+html[data-tema=escuro] .ag-fechar{background:#191A1D;color:#ECEEF2}
+html[data-tema=escuro] .ag-form input[type=time]{color:#ECEEF2}
+html[data-tema=escuro] .ag-escala-form{background:#18191C}
+html[data-tema=escuro] .ag-escala-cab .fc-rot{color:#ECEEF2}
+html[data-tema=escuro] .ag-cancelado{color:#FF8A92}
+html[data-tema=escuro] .ag-form .ag-escala-campos input{background-color:#141517}
+html[data-tema=escuro] .ag-confirmar{background:#1C1D20;color:#FF8A92}
+html[data-tema=escuro] .prox-item{background:#191A1D}
+html[data-tema=escuro] .prox-item:hover{background:#1E1F22}
+html[data-tema=escuro] .area{color:#ECEEF2;background:#191A1D}
+html[data-tema=escuro] .area:hover{background:#1E1F22}
+html[data-tema=escuro] .area strong{color:#9DB2E0}
+html[data-tema=escuro] .area-barra{background:#232429}
+html[data-tema=escuro] .m-areas .vazio b{color:#ECEEF2}
+html[data-tema=escuro] .et-caixa{background:#191A1D}
+html[data-tema=escuro] .etiquetas.aberto .et-caixa,html[data-tema=escuro] .et-caixa:focus-within{background:#141517}
+html[data-tema=escuro] .et-seta{color:#9DB2E0}
+html[data-tema=escuro] .et-seta:hover{background:#1E1F22}
+html[data-tema=escuro] .et button{background:rgba(20,21,23,0.55)}
+html[data-tema=escuro] .et button:hover{background:#141517}
+html[data-tema=escuro] .et.c0{background:#1B1B1F}
+html[data-tema=escuro] .et.c1{background:#1F2024;color:#ECEEF2}
+html[data-tema=escuro] .et.c2{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .et.c3{background:#1E1F22;color:#A693DC}
+html[data-tema=escuro] .et.c4{background:#403521;color:#FFC570}
+html[data-tema=escuro] .et.c5{background:#1F2024;color:#73CCFC}
+html[data-tema=escuro] .et.c6{background:#1D1E22;color:#EF80AE}
+html[data-tema=escuro] .et.c8{background:#402821;color:#F79D79}
+html[data-tema=escuro] .et-menu{background:#141517;border:1px solid #222327}
+html[data-tema=escuro] .restricoes{background:#18191C}
+html[data-tema=escuro] .rest-linha{border-bottom:1px solid #1F2024}
+html[data-tema=escuro] .rest-dias button{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .fc .restricoes input[type=text]{background-color:#141517}
+html[data-tema=escuro] .selo.tp-santaceia{background:#483D25;color:#FFC670}
+html[data-tema=escuro] .esc-mes h3{color:#ECEEF2}
+html[data-tema=escuro] .esc-nav{background:#191A1D;color:#9DB2E0}
+html[data-tema=escuro] .esc-nav:hover{background:#1F2024}
+html[data-tema=escuro] .esc-status.rascunho{background:#403521;color:#FFC570}
+html[data-tema=escuro] .esc-status.publicada{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .esc-status.alterada{background:#1C1D20;color:#FF8A92}
+html[data-tema=escuro] .pilula.claro.esc-limpar{color:#EB8A85}
+html[data-tema=escuro] .esc-cabeca span{color:#9DB2E0}
+html[data-tema=escuro] .esc-linha{background:#18181B;border:1px solid #1F2024}
+html[data-tema=escuro] .esc-linha.ceia{background:#1C1D20;border-color:#4A3F26}
+html[data-tema=escuro] .esc-linha.evento{background:#1A1B1E;border-color:#2E2344}
+html[data-tema=escuro] .esc-linha.sem{background:#1C1D20;border-color:#452427}
+html[data-tema=escuro] .esc-q b{color:#ECEEF2}
+html[data-tema=escuro] .esc-tag.ceia{background:#483D25;color:#FFC670}
+html[data-tema=escuro] .esc-tag.evento{background:#2D2242;color:#A693DC}
+html[data-tema=escuro] .esc-tag.sem{background:#432326;color:#FF8A92}
+html[data-tema=escuro] .esc-p{background:#141517}
+html[data-tema=escuro] .esc-nome{color:#ECEEF2}
+html[data-tema=escuro] .esc-x{background:#1B1C1F}
+html[data-tema=escuro] .esc-x:hover{background:#1C1D20;color:#FF8A92}
+html[data-tema=escuro] .esc-p.trava .esc-nome{color:#9DB2E0}
+html[data-tema=escuro] .esc-p.alerta{background:#191A1D}
+html[data-tema=escuro] .esc-p.alerta .esc-nome{color:#FF8A92}
+html[data-tema=escuro] .esc-p.falta{background:#1B1B1F}
+html[data-tema=escuro] .esc-mais{border:2px dashed #2D2F34;color:#9DB2E0}
+html[data-tema=escuro] .esc-mais:hover{background:#141517}
+html[data-tema=escuro] .esc-cancel{color:#FF8A92}
+html[data-tema=escuro] .esc-extra{border-top:1px dashed #4F4429}
+html[data-tema=escuro] .esc-extra-rot{color:#FFC670}
+html[data-tema=escuro] .esc-carga{background:#18181B}
+html[data-tema=escuro] .esc-carga h4{color:#ECEEF2}
+html[data-tema=escuro] .esc-barra{color:#ECEEF2}
+html[data-tema=escuro] .esc-barra div{background:#1F2024}
+html[data-tema=escuro] .esc-barra b{color:#9DB2E0}
+html[data-tema=escuro] .veu .esc-folha h3{color:#ECEEF2}
+html[data-tema=escuro] .esc-busca input,html[data-tema=escuro] .fx-form input{background:#191A1D;color:#ECEEF2}
+html[data-tema=escuro] .esc-busca input:focus,html[data-tema=escuro] .fx-form input:focus{background:#141517}
+html[data-tema=escuro] .sel-op{color:#ECEEF2}
+html[data-tema=escuro] .sel-op:hover{background:#1B1C1F}
+html[data-tema=escuro] .sel-info.ruim{color:#FF8A92}
+html[data-tema=escuro] .sel-livre .sel-av{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .sel-todos{color:#9DB2E0;border-top:1px solid #1C1D20}
+html[data-tema=escuro] .esc-aviso{background:#403521;color:#FFC470}
+html[data-tema=escuro] .esc-check{color:#ECEEF2}
+html[data-tema=escuro] .pilula.esc-wa{color:#80EFB3}
+html[data-tema=escuro] .esc-pilulas button{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] .esc-qtd{color:#ECEEF2}
+html[data-tema=escuro] .esc-qtd button{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .fx-linha{background:#18181B}
+html[data-tema=escuro] .fx-linha.ed{background:#1B1C1F}
+html[data-tema=escuro] .fx-ic{background:#1F2024;color:#ECEEF2}
+html[data-tema=escuro] .fx-ic.ceia{background:#483D25;color:#FFC670}
+html[data-tema=escuro] .fx-ic.evento{background:#2D2242;color:#A693DC}
+html[data-tema=escuro] .fx-txt{color:#ECEEF2}
+html[data-tema=escuro] .fx-sw{background:#2D2F34}
+html[data-tema=escuro] .fx-sw::after{background:#141517}
+html[data-tema=escuro] .fx-form{background:#141517;border:2px solid #1F2024}
+html[data-tema=escuro] .pub-op{background:#18181B;color:#ECEEF2}
+html[data-tema=escuro] .pub-op:hover{background:#1B1C1F}
+html[data-tema=escuro] .pub-ic{background:#1F2024;color:#9DB2E0}
+html[data-tema=escuro] .pub-ic.verde{background:#212226;color:#80EFB3}
+html[data-tema=escuro] .esc-form-linha{border-top:1px solid #1F2024}
+html[data-tema=escuro] .esc-form-linha .esc-rot{color:#9DB2E0}
+html[data-tema=escuro] .esc-tira-func{background:#1C1D20;color:#FF8A92}
+html[data-tema=escuro] .ag-naescala{color:#9DB2E0}
+html[data-tema=escuro] .ag-form .ag-extra-nova input{background-color:#141517}
+@media (max-width:1000px){
+html[data-tema=escuro] .esc-rot{color:#9DB2E0}
+html[data-tema=escuro] .esc-extra .esc-rot{color:#FFC670}
+}
+html[data-tema=escuro] .selo.tp-batismo{background:#1F2024;color:#73CCFC}
+html[data-tema=escuro] .selo.tp-jovens{background:#1D1E22;color:#EF80AE}
+html[data-tema=escuro] .md-espaco .bar i{background:linear-gradient(90deg,#2B3A53,#141517)}
+html[data-tema=escuro] .md-espaco .bar.cheio i{background:linear-gradient(90deg,#4A2B26,#141517)}
+html[data-tema=escuro] .md-aviso b{color:#ECEEF2}
+html[data-tema=escuro] .md-aviso code{background:#191A1D}
+html[data-tema=escuro] .md-cab h2{color:#ECEEF2}
+html[data-tema=escuro] .md-cab h2 svg{color:#9DB2E0}
+html[data-tema=escuro] .md-ano{color:#ECEEF2;background:#191A1D}
+html[data-tema=escuro] .md-busca{background:#191A1D}
+html[data-tema=escuro] .md-busca input{color:#ECEEF2}
+html[data-tema=escuro] .md-arq{border:1px solid #232429;background:#141517}
+html[data-tema=escuro] .md-arq-im{background:#191A1D}
+html[data-tema=escuro] .md-mini{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .md-mini.w{background:#212226;color:#80EFB3}
+html[data-tema=escuro] .md-tipo{background:#1F2024;color:#9DB2E0}
+html[data-tema=escuro] .md-alb{border:1px solid #232429;background:#141517;color:#ECEEF2}
+html[data-tema=escuro] .md-capa{background:#1E1F22}
+html[data-tema=escuro] .md-capa i{background:#232429}
+html[data-tema=escuro] .md-data{background:#141517}
+html[data-tema=escuro] .md-data small{color:#9DB2E0}
+html[data-tema=escuro] .md-alb-novo{border:2px dashed #26334A;color:#9DB2E0;background:#161719}
+html[data-tema=escuro] .md-alb-novo .mais{background:#1B1C1F}
+html[data-tema=escuro] .md-voltar{background:#191A1D;color:#9DB2E0}
+html[data-tema=escuro] .md-lapis{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .md-alb-tit .md-desc{color:#ECEEF2}
+html[data-tema=escuro] .md-ligado button{background:#191A1D;color:#9DB2E0}
+html[data-tema=escuro] .md-ft{background:#1E1F22}
+html[data-tema=escuro] .md-chk{border:2.5px solid #141517}
+html[data-tema=escuro] .md-capa-t{background:#141517;color:#ECEEF2}
+html[data-tema=escuro] .md-solta-vazia{border:2.5px dashed #293650;background:#17181A}
+html[data-tema=escuro] .md-solta-vazia b{color:#ECEEF2}
+html[data-tema=escuro] .md-album.soltando .md-soltar-aviso{background:rgba(27,28,31,0.88);color:#9DB2E0}
+html[data-tema=escuro] .md-envio{border:1px solid #232429;background:#161719}
+html[data-tema=escuro] .md-envio-x{background:#1B1C1F}
+html[data-tema=escuro] .md-envio .bar{background:#1E1F22}
+html[data-tema=escuro] .md-fila-it{background:#1F2024}
+html[data-tema=escuro] .md-fila-it em{color:#9DB2E0}
+html[data-tema=escuro] .md-erros{color:#E78888}
+html[data-tema=escuro] .dica-md{background:#1D1D21;color:#FFC770}
+html[data-tema=escuro] .md-form input[type=text],html[data-tema=escuro] .md-form input[type=date]{color:#ECEEF2;background:#191A1D;border:2px solid #202125}
+html[data-tema=escuro] .md-sugere{background:#1B1C1F}
+html[data-tema=escuro] .md-sugere p b{color:#ECEEF2}
+html[data-tema=escuro] .md-mover button{background:#18181B;color:#ECEEF2}
+html[data-tema=escuro] .md-mover button:hover{background:#1B1C1F}
+html[data-tema=escuro] .md-mover svg{color:#9DB2E0}
+html[data-tema=escuro] .ag-album button{background:#191A1D;color:#ECEEF2}
+html[data-tema=escuro] .ag-album svg{color:#9DB2E0}
+html[data-tema=escuro] .area-ativa{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .area-ativa b{color:#ECEEF2}
+html[data-tema=escuro] #area-limpar{background:#141517;color:#9DB2E0}
+
+/* =================== AJUSTES =================== */
+html[data-tema=escuro]{color-scheme:dark;--fundo:#0C0D10;--texto:#ECEEF2;--suave:#A3A8B3;--linha:#2C2F36;
+  --sombra:0 18px 40px -18px rgba(0,0,0,.7)}
+html[data-tema=escuro] body{background:#0C0D10}
+html[data-tema=escuro] .fundo{background:radial-gradient(circle at 12% 0%,rgba(255,255,255,.05),transparent 45%),radial-gradient(circle at 100% 100%,rgba(255,255,255,.04),transparent 45%),linear-gradient(180deg,#111215,#0A0B0D)}
+html[data-tema=escuro] .fundo::before{background:repeating-conic-gradient(from 90deg at 50% 50%,rgba(255,255,255,.035) 0 2deg,transparent 2deg 7deg)}
+html[data-tema=escuro] .arcos{background:repeating-radial-gradient(circle,transparent 0 15px,rgba(255,255,255,.07) 15px 16px)}
+html[data-tema=escuro] .ponto{background:rgba(255,255,255,.18)}
+/* faixas de cima e de baixo e painéis do topo: grafite, com um toque de azul só no meio */
+html[data-tema=escuro] .faixa.topo,html[data-tema=escuro] .faixa.base{background:linear-gradient(90deg,#1E2026,#4A5263 50%,#1E2026)}
+html[data-tema=escuro] .painel-topo{background:linear-gradient(150deg,#22242B 0%,#16171B 60%,#0F1013 100%);box-shadow:0 30px 60px -36px rgba(0,0,0,.95)}
+html[data-tema=escuro] .topo-raios{background:repeating-conic-gradient(from 90deg at 50% 50%,rgba(255,255,255,.06) 0 2deg,transparent 2deg 8deg)}
+html[data-tema=escuro] .topo-arcos{background:repeating-radial-gradient(circle,transparent 0 15px,rgba(255,255,255,.07) 15px 16px)}
+html[data-tema=escuro] .ceu .luz{background:radial-gradient(closest-side,rgba(255,255,255,.08),transparent)}
+html[data-tema=escuro] .ceu svg{opacity:.55}
+html[data-tema=escuro] .topo-data,html[data-tema=escuro] .topo-saudacao em,html[data-tema=escuro] .painel-topo h1 em{color:#B9BEC8}
+html[data-tema=escuro] .topo-resumo{color:#C6CAD2}
+html[data-tema=escuro] .fc-azul{background:linear-gradient(160deg,#22242B 0%,#16171B 60%,#0F1013 100%)}
+html[data-tema=escuro] .caixa-vidro,html[data-tema=escuro] .busca-topo label{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}
+html[data-tema=escuro] .pilula.marinho,html[data-tema=escuro] .filtros button.ativo,html[data-tema=escuro] .md-sel,html[data-tema=escuro] .selo.tp-conferencia{background:#2A2D35}
+/* logo azul vira branca no fundo escuro */
+html[data-tema=escuro] .barra img,html[data-tema=escuro] .login-logo img,html[data-tema=escuro] img.logo-escuro{filter:brightness(0) invert(1)}
+/* cartões e campos */
+html[data-tema=escuro] .cartao{box-shadow:0 18px 40px -20px rgba(0,0,0,.85);border-color:#26282E}
+html[data-tema=escuro] input::placeholder,html[data-tema=escuro] textarea::placeholder{color:#6F7FA3}
+html[data-tema=escuro] .barra .dentro{background:rgba(22,23,27,.9);border-color:#2A2C33}
+html[data-tema=escuro] .toast{background:#2A2D35}
+/* ===== botão de trocar o tema (canto superior esquerdo) ===== */
+.tema-btn{position:fixed;top:18px;left:18px;z-index:60;width:46px;height:46px;border-radius:15px;border:1px solid #E1E8F4;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(10px);color:var(--marinho);display:grid;place-items:center;cursor:pointer;
+  box-shadow:0 12px 30px -18px rgba(14,31,77,.6);transition:.2s}
+.tema-btn:hover{transform:translateY(-1px);color:var(--azul)}
+.tema-btn svg{width:22px;height:22px}
+.tema-btn .lua{display:block}.tema-btn .sol{display:none}
+html[data-tema=escuro] .tema-btn{background:rgba(22,23,27,.92);border-color:#2A2C33;color:#FFD66B}
+html[data-tema=escuro] .tema-btn .lua{display:none}html[data-tema=escuro] .tema-btn .sol{display:block}
+/* a barra de cima abre espaço para o botão quando a tela não tem sobra dos lados */
+@media (min-width:721px) and (max-width:1320px){header.barra{padding-left:76px}}
+@media (max-width:720px){.tema-btn{top:14px;left:12px;width:40px;height:40px;border-radius:13px}.tema-btn svg{width:19px;height:19px}}
+@media print{.tema-btn{display:none}}
+html[data-tema=escuro] .lg-marca img{filter:brightness(0) invert(1) drop-shadow(0 18px 30px rgba(43,111,224,.35))}
+/* miniaturas de logos e artes ficam num fundo claro, para aparecer como são */
+html[data-tema=escuro] .md-arq-im{background:#E8EEF9}
+/* celular: o botão rola junto com a página e o topo abre espaço para ele */
+@media (max-width:720px){
+  .tema-btn{position:absolute}
+  .painel-topo{padding-top:66px}
+  #tela-login{padding-top:66px}
+}
+html[data-tema=escuro] .veu{background:rgba(0,0,0,.62)}
+html[data-tema=escuro] .logo-celular,html[data-tema=escuro] .fc-logo{filter:brightness(0) invert(1)}
