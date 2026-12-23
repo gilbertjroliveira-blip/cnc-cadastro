@@ -1442,3 +1442,13 @@ html[data-tema=escuro] .eq-comp{background:#16241D}
 button.whats{border:0;cursor:pointer;padding:0}
 .aviso-niver .enviar-foto{white-space:normal;text-align:left;line-height:1.25}
 @media (max-width:720px){.aviso-niver .enviar-foto{font-size:10.5px!important;gap:4px}.aviso-niver .enviar-foto svg{width:13px;height:13px;flex:none}}
+
+/* observação travada (só o administrador) */
+.obs-travada textarea{background:#FFF8E6;border:1px solid #F1D79A;border-radius:12px;padding:10px 12px;font-size:15.5px}
+.obs-travada label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.obs-travada label small{font-size:11px;font-weight:700;color:#9A6B00;text-transform:none;letter-spacing:0}
+.obs-travada.so-adm textarea{cursor:default;resize:none;color:#5A4300}
+.obs-travada .cadeado{font-size:13px}
+.eq-trava-campo{margin-top:6px}
+.eq-trava-campo label small{font-weight:600;color:var(--suave);text-transform:none;letter-spacing:0}
+.eq-gente.trava{background:#FFF4DA;color:#7A5300}

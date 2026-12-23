@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=20261223h">
-<link rel="stylesheet" href="css/tema-escuro.css?v=20261223h">
+<link rel="stylesheet" href="css/estilo.css?v=20261223i">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261223i">
 <script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
 try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
@@ -236,6 +236,8 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 
           <section class="fc-secao" id="fc-s3">
             <h3 class="fc-tit"><span>3</span>Observações e cuidados</h3>
+            <div class="fc-campo obs-travada" id="obs-travada-campo"><label for="f-obs-travada"><span class="cadeado">🔒</span>Observação travada <small id="obs-travada-dica">só o administrador escreve, muda ou apaga</small></label>
+              <textarea id="f-obs-travada" name="obsTravada" rows="2"></textarea></div>
             <div class="fc-campo"><label for="f-obs">Alguma observação ou cuidado especial?</label>
               <textarea id="f-obs" name="observacoes" rows="4" placeholder="Opcional. Ex.: está passando por um momento difícil, pediu visita, tem alguma questão de saúde, restrição alimentar, acompanhamento pastoral..."></textarea></div>
           </section>
@@ -531,6 +533,10 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
           <div class="eq-dica">Primeiro nome + <b>3 últimos números do telefone</b>. Você pode mudar. <b>A pessoa não consegue trocar.</b></div></div>
         <div class="fc-campo" id="eq-tel-campo"><label for="eq-tel">WhatsApp da pessoa</label><input type="tel" id="eq-tel" inputmode="tel" placeholder="(__) _____-____"></div>
         <label class="eq-chave"><input type="checkbox" id="eq-ativo" checked><span><b>Acesso ativo</b><small>Desligue para bloquear na hora</small></span></label>
+        <div class="fc-campo eq-trava-campo" id="eq-trava-campo"><label for="eq-trava-busca">🔒 Fichas travadas para esta pessoa <small>ela vê, mas não muda nada (opcional)</small></label>
+          <input type="text" id="eq-trava-busca" placeholder="Digite um nome para travar a ficha" autocomplete="off">
+          <div class="eq-sugestoes" id="eq-trava-sug" hidden></div>
+          <div class="eq-grupo" id="eq-travadas"></div></div>
         <div class="eq-envios" id="eq-envios"></div>
       </div>
       <div class="eq-perms">
@@ -571,7 +577,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 <div class="toast" id="toast" role="status"></div>
 <div id="impressao" aria-hidden="true"></div>
 
-<script src="js/config.js?v=20261223h"></script>
-<script src="js/app.js?v=20261223h"></script>
+<script src="js/config.js?v=20261223i"></script>
+<script src="js/app.js?v=20261223i"></script>
 </body>
 </html>

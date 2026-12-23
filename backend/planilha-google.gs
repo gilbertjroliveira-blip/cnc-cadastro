@@ -12,7 +12,7 @@
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 8;
+const VERSAO = 9;
 
 /* Acessos: cada pessoa da equipe tem usuário e senha fixos, guardados na aba "Acessos" desta planilha
  * (só quem é dono da planilha vê). O primeiro administrador entra com o usuário abaixo; a senha dele
@@ -21,7 +21,7 @@ const ADMIN_INICIAL = { usuario: 'gilberto', nome: 'Gilberto', hash: 'fc613b4dfd
 const PERMISSOES = ['membros.ver', 'membros.editar', 'membros.excluir', 'agenda.ver', 'agenda.editar', 'agenda.excluir',
   'escala.ver', 'escala.editar', 'midias.ver', 'midias.editar', 'midias.excluir', 'exportar.ver', 'sensiveis.ver'];
 const PERFIS = ['admin', 'pastor', 'secretaria', 'escala', 'midia', 'consulta', 'personalizado'];
-const CAMPOS_SENSIVEIS = ['telefone', 'observacoes'];      // só quem tem "sensiveis.ver" vê
+const CAMPOS_SENSIVEIS = ['telefone', 'observacoes', 'obsTravada'];      // só quem tem "sensiveis.ver" vê
 const ABAS_RESERVADAS = ['Acessos', 'Historico', 'PedidosSenha']; // o site não lê nem grava estas pelo caminho genérico
 const TENTATIVAS = 3, BLOQUEIO_SEG = 15 * 60;
 
@@ -31,12 +31,12 @@ const COLECOES = {
     'id', 'nome', 'nascimento', 'telefone', 'estadoCivil', 'igrejaAnterior',
     'batizado', 'serviuMinisterio', 'ministerioAnterior', 'cargo', 'cargoQual',
     'interesseServir', 'interesseQual', 'situacao', 'observacoes', 'criadoEm', 'atualizadoEm',
-    'foto', 'servindoCNC', 'fotoOriginal'
+    'foto', 'servindoCNC', 'fotoOriginal', 'obsTravada'
   ],
   Agenda: [
     'id', 'titulo', 'data', 'inicio', 'fim', 'local', 'tipo', 'ministerio', 'descricao', 'escala', 'cancelado', 'criadoEm', 'atualizadoEm'
   ],
-  Acessos: ['id', 'usuario', 'nome', 'senha', 'perfil', 'permissoes', 'ativo', 'telefone', 'membroId', 'compartilhado', 'pessoas', 'ultimoAcesso', 'criadoEm', 'atualizadoEm'],
+  Acessos: ['id', 'usuario', 'nome', 'senha', 'perfil', 'permissoes', 'ativo', 'telefone', 'membroId', 'compartilhado', 'pessoas', 'ultimoAcesso', 'criadoEm', 'atualizadoEm', 'fichasTravadas'],
   Historico: ['id', 'quando', 'usuario', 'nome', 'area', 'acao', 'alvo', 'detalhe', 'dados'],
   PedidosSenha: ['id', 'quando', 'usuario', 'nome', 'resolvido', 'criadoEm', 'atualizadoEm']
 };
@@ -65,7 +65,7 @@ function rotear_(acao, pedido, quem) {
   if (acao === 'entrar') {
     try { salvar_('Acessos', { id: quem.id, ultimoAcesso: new Date().toISOString() }); } catch (e) {}
     registrar_(quem, 'acesso', 'entrou no site', '', '', null, 60);
-    return { ok: true, usuario: quem.usuario, nome: quem.nome, perfil: quem.perfil, admin: quem.admin, permissoes: quem.admin ? PERMISSOES : quem.perm };
+    return { ok: true, usuario: quem.usuario, nome: quem.nome, perfil: quem.perfil, admin: quem.admin, permissoes: quem.admin ? PERMISSOES : quem.perm, fichasTravadas: quem.travadas };
   }
   if (acao === 'info') return { ok: true, versao: VERSAO, autoAtualiza: typeof CNC_CARREGADOR !== 'undefined' };
   if (acao === 'scriptAtualizar') {
@@ -77,8 +77,11 @@ function rotear_(acao, pedido, quem) {
   if (acao === 'listar') return { ok: true, registros: listar_('Membros').map(r => esconder_(quem, r)) };
   if (acao === 'salvar') {
     exigir_(quem, 'membros.editar');
-    const opc = { quem: quem, protegidos: (pode_(quem, 'sensiveis.ver') ? [] : CAMPOS_SENSIVEIS).concat(['fotoOriginal']) };
+    fichaLivre_(quem, (pedido.registro || {}).id);
+    // observação travada: só o administrador escreve, muda ou apaga
+    const opc = { quem: quem, protegidos: (pode_(quem, 'sensiveis.ver') ? [] : CAMPOS_SENSIVEIS).concat(['fotoOriginal'], quem.admin ? [] : ['obsTravada']) };
     const reg = Object.assign({}, pedido.registro || {}); delete reg.fotoOriginal; // a foto original só muda pelo fotoMembroEnviar
+    if (!quem.admin) delete reg.obsTravada;
     let salvo = salvar_('Membros', reg, opc);
     if (salvo.fotoOriginal && (!salvo.foto || (opc.antigo && opc.antigo.foto !== salvo.foto))) { // tirou ou trocou a foto
       lixoFotoOriginal_(salvo.fotoOriginal);
@@ -90,6 +93,7 @@ function rotear_(acao, pedido, quem) {
   }
   if (acao === 'fotoMembroEnviar') { // a foto de perfil na qualidade original (para mandar no WhatsApp)
     exigir_(quem, 'membros.editar');
+    fichaLivre_(quem, pedido.id);
     const r = listar_('Membros').filter(x => x.id === String(pedido.id || ''))[0];
     if (!r) throw new Error('Ficha não encontrada.');
     const bytes = Utilities.base64Decode(String(pedido.dados || ''));
@@ -111,6 +115,7 @@ function rotear_(acao, pedido, quem) {
   }
   if (acao === 'excluir') {
     exigir_(quem, 'membros.excluir');
+    fichaLivre_(quem, pedido.id);
     const tirado = excluir_('Membros', pedido.id);
     if (tirado) registrar_(quem, 'membros', 'excluiu a ficha de', tirado.nome, '', tirado);
     return { ok: true };
@@ -202,7 +207,13 @@ function autenticar_(pedido) {
   if (!ativo_(a)) throw new Error('Seu acesso está bloqueado. Fale com o responsável.');
   cache.remove('tent_' + u);
   return { id: a.id, usuario: a.usuario, nome: a.nome || a.usuario, perfil: a.perfil, admin: a.perfil === 'admin',
-    perm: String(a.permissoes || '').split(',').map(x => x.trim()).filter(x => PERMISSOES.indexOf(x) >= 0) };
+    perm: String(a.permissoes || '').split(',').map(x => x.trim()).filter(x => PERMISSOES.indexOf(x) >= 0),
+    travadas: a.perfil === 'admin' ? [] : listaIds_(a.fichasTravadas) };
+}
+// fichas que este acesso pode ver, mas não pode mexer (o administrador escolhe na aba Equipe)
+function listaIds_(v) { try { const l = JSON.parse(v || '[]'); return Array.isArray(l) ? l.map(String).filter(Boolean).slice(0, 200) : []; } catch (e) { return []; } }
+function fichaLivre_(quem, id) {
+  if (id && quem.travadas && quem.travadas.indexOf(String(id)) >= 0) throw new Error('Esta ficha está travada para o seu acesso: você pode ver, mas não pode mudar nada nela. Fale com o responsável.');
 }
 function pode_(quem, p) { return quem.admin || (p !== 'admin' && quem.perm.indexOf(p) >= 0); }
 // basta ter uma das permissões
@@ -310,6 +321,7 @@ function equipe_(acao, pedido, quem) {
       .map(x => ({ id: String(x.id || '').slice(0, 60), nome: String(x.nome || '').trim().slice(0, 80), tel: String(x.tel || '').replace(/\D/g, '').slice(0, 13) })).filter(x => x.nome); } catch (e) {}
     if (r.compartilhado && pessoas.length < 2) throw new Error('No acesso compartilhado, escolha pelo menos 2 pessoas.');
     r.pessoas = r.compartilhado ? JSON.stringify(pessoas) : '';
+    if ('fichasTravadas' in n) r.fichasTravadas = r.perfil === 'admin' ? '' : JSON.stringify(listaIds_(Array.isArray(n.fichasTravadas) ? JSON.stringify(n.fichasTravadas) : n.fichasTravadas));
     if (r.compartilhado) { r.membroId = ''; r.telefone = r.telefone || (pessoas.filter(x => x.tel.length >= 10)[0] || {}).tel || ''; }
     // sempre precisa sobrar pelo menos um administrador ativo
     const depois = lista.filter(x => x.id !== n.id).concat([r]);
@@ -329,6 +341,8 @@ function equipe_(acao, pedido, quem) {
       if (senha && antigo.senha !== salvo.senha) d.push(['senha', '', '(trocada)']);
       const nomes = x => { try { return JSON.parse(x || '[]').map(y => y.nome).join(', '); } catch (e) { return ''; } };
       if (nomes(antigo.pessoas) !== nomes(salvo.pessoas)) d.push(['pessoas', nomes(antigo.pessoas), nomes(salvo.pessoas)]);
+      const qt = x => listaIds_(x).length;
+      if (String(antigo.fichasTravadas || '[]') !== String(salvo.fichasTravadas || '[]')) d.push(['fichas travadas', String(qt(antigo.fichasTravadas)), String(qt(salvo.fichasTravadas))]);
       if (d.length) registrar_(quem, 'equipe', 'mudou o acesso de', salvo.nome, d);
     }
     return { ok: true, acesso: salvo };

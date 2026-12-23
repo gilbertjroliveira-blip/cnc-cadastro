@@ -400,3 +400,6 @@ html[data-tema=escuro] .tp-vazio{background:rgba(142,177,219,.07)}
 html[data-tema=escuro] .eq-chk input:checked+i{background:#2B5BC4;border-color:#5F95D3}
 html[data-tema=escuro] .eq-chk input:checked+i::after{border:3px solid #F2F2EA;border-top:0;border-right:0}
 html[data-tema=escuro] .eq-chk i{border-color:#3A4A66}
+html[data-tema=escuro] .obs-travada textarea{background:#2A2414;border-color:#4A3D1C;color:#F2D48A}
+html[data-tema=escuro] .obs-travada label small{color:#CDB57A}
+html[data-tema=escuro] .eq-gente.trava{background:#2A2414;color:#F2D48A}

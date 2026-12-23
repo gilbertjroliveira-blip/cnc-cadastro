@@ -161,7 +161,7 @@ async function entrar() {
   const j = await chamar('entrar');
   const s = sessao() || {};
   // planilha antiga (sem acessos) não manda permissões: trata como administrador
-  Object.assign(s, {nome: j.nome || s.usuario, perfil: j.perfil || 'admin', admin: j.permissoes ? !!j.admin : true, permissoes: j.permissoes || TODAS_PERM});
+  Object.assign(s, {nome: j.nome || s.usuario, perfil: j.perfil || 'admin', admin: j.permissoes ? !!j.admin : true, permissoes: j.permissoes || TODAS_PERM, travadas: j.fichasTravadas || []});
   sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(s));
   aplicarPermissoes();
 }
@@ -680,9 +680,16 @@ function novaFicha() {
   $('#ficha-niver').hidden = true;
   form.foto.value = ''; fotoOriginalNova = null;
   for (const n of ['servindoQual', 'cargoQual', 'restricoes']) form[n].value = ''; // campos escondidos não voltam com o reset
-  mostrarFoto();
+  mostrarFoto(); ajustarObsTravada();
   atualizarQual();
   atualizarPrevia();
+}
+/* observação travada: só o administrador escreve; os outros só leem (e não aparece se estiver vazia) */
+function ajustarObsTravada() {
+  const t = $('#f-obs-travada'), adm = ehAdmin();
+  t.readOnly = !adm; t.closest('.fc-campo').classList.toggle('so-adm', !adm);
+  $('#obs-travada-campo').hidden = !t.value.trim(); // só aparece na ficha que tem (hoje: só uma)
+  $('#obs-travada-dica').textContent = adm ? 'só o administrador escreve, muda ou apaga' : 'colocada pelo administrador; não dá para mudar';
 }
 function abrirFicha(id) {
   const r = registros.find(x => x.id === id); if (!r) return;
@@ -693,7 +700,7 @@ function abrirFicha(id) {
     if (el.type === 'radio') el.checked = el.value === r[el.name];
     else el.value = r[el.name] ?? '';
   }
-  mostrarFoto();
+  mostrarFoto(); ajustarObsTravada();
   $('#ficha-titulo').textContent = 'Editar cadastro';
   $('#btn-excluir').style.display = '';
   const niver = textoAniversario(r);
@@ -703,17 +710,23 @@ function abrirFicha(id) {
   if (tel.length >= 10) { $('#btn-whats').href = 'https://wa.me/55' + tel; $('#btn-whats').style.display = ''; }
   $('#carimbo').textContent = [r.criadoEm && 'Cadastrado em ' + dataBR(r.criadoEm) + (r.criadoPor ? ' por ' + r.criadoPor : ''),
     r.atualizadoEm && r.atualizadoEm !== r.criadoEm && 'atualizado em ' + dataBR(r.atualizadoEm) + (r.atualizadoPor ? ' por ' + r.atualizadoPor : '')].filter(Boolean).join(', ');
-  fichaSoLer(!pode('membros.editar'));
+  const trav = fichaTravada(r.id);
+  fichaSoLer(!pode('membros.editar') || trav);
+  $('#ficha-so-ler span').innerHTML = trav ? 'Esta ficha está <b>travada</b> para o seu acesso: você pode ver, mas não mudar nada.' : 'Você pode <b>ver</b> esta ficha, mas não editar.';
+  if (trav) $('#btn-excluir').hidden = true;
   atualizarQual();
   atualizarPrevia();
   irPara('ficha');
 }
+// ficha travada para este acesso (o administrador escolhe na aba Equipe)
+const fichaTravada = id => !ehAdmin() && (sessao()?.travadas || []).includes(id);
 // quem só pode ver: campos travados, sem Salvar
 function fichaSoLer(sim) {
   $('#ficha-so-ler').hidden = !sim;
   $('#form-ficha').classList.toggle('so-ler', sim);
   $$('#form-ficha input, #form-ficha select, #form-ficha textarea').forEach(el => { if (el.type !== 'hidden') el.disabled = sim; });
   $('#btn-salvar').hidden = sim; $('#btn-excluir').hidden = sim && !pode('membros.excluir');
+  $('#btn-foto').hidden = sim; $('#btn-foto-remover').hidden = sim; $('#foto-previa').style.pointerEvents = sim ? 'none' : '';
   $('#btn-cancelar').textContent = sim ? 'Voltar' : 'Cancelar';
 }
 /* ---------- coluna azul: prévia da pessoa e etapas ---------- */
@@ -826,6 +839,7 @@ form.addEventListener('submit', async e => {
 $('#btn-cancelar').addEventListener('click', () => { novaFicha(); irPara('inicio'); });
 let excluindo = null;
 function pedirExclusao(id) {
+  if (fichaTravada(id)) { aviso('Esta ficha está travada para o seu acesso.', true); return; }
   const r = registros.find(x => x.id === id); if (!r) return;
   excluindo = id;
   $('#veu-texto').textContent = `A ficha de ${r.nome} será apagada ${NUVEM ? 'da página e da planilha' : 'deste aparelho'} e não poderá ser recuperada.`;
@@ -851,7 +865,7 @@ $('#btn-exportar').addEventListener('click', () => {
   const cols = [['nome','Nome completo'],['nascimento','Data de nascimento'],['telefone','Telefone / WhatsApp'],['estadoCivil','Estado civil'],
     ['igrejaAnterior','Igreja anterior'],['batizado','Batizado nas águas'],['serviuMinisterio','Já serviu em ministério'],['ministerioAnterior','Qual ministério'],['servindoCNC','Já está servindo na CNC'],['servindoQual','Escalas em que serve na CNC'],['restricoes','Restrição de dia'],['restricoesObs','Outra restrição'],
     ['cargo','Cargo eclesiástico'],['cargoQual','Qual cargo'],['interesseServir','Interesse em servir'],['interesseQual','Qual ministério (interesse)'],
-    ['situacao','Situação'],['observacoes','Observações'],['criadoEm','Cadastrado em']];
+    ['situacao','Situação'],['obsTravada','Observação travada'],['observacoes','Observações'],['criadoEm','Cadastrado em']];
   const cel = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const csv = '﻿' + [cols.map(c => cel(c[1])).join(';'), ...ordenados().map(r => cols.map(c => cel(r[c[0]])).join(';'))].join('\r\n');
   const a = document.createElement('a');
@@ -1479,7 +1493,7 @@ $('#tema-btn').addEventListener('click', () => {
 
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
-const VERSAO_SCRIPT = 8;
+const VERSAO_SCRIPT = 9;
 let scriptInfo = {};
 async function verificarScript() {
   if (!NUVEM || !ehAdmin()) return;
@@ -2423,7 +2437,7 @@ const NIVEIS_EQ = [['ver', 'Ver'], ['editar', 'Criar / editar'], ['excluir', 'Ex
 const NOME_AREA_EQ = {membros: 'Membros', agenda: 'Agenda', escala: 'Escala', midias: 'Mídias', exportar: 'Exportar', equipe: 'Equipe', acesso: 'Entrada', seguranca: 'Segurança'};
 const CAMPOS_EQ = {nome: 'Nome', nascimento: 'Nascimento', telefone: 'Telefone', estadoCivil: 'Estado civil', igrejaAnterior: 'Igreja anterior', batizado: 'Batizado',
   serviuMinisterio: 'Já serviu', ministerioAnterior: 'Ministério anterior', cargo: 'Cargo', cargoQual: 'Qual cargo', interesseServir: 'Quer servir', interesseQual: 'Onde quer servir',
-  situacao: 'Membro da CNC', observacoes: 'Observações', foto: 'Foto', servindoCNC: 'Já serve na CNC', servindoQual: 'Onde serve', restricoes: 'Restrições',
+  situacao: 'Membro da CNC', observacoes: 'Observações', obsTravada: 'Observação travada', foto: 'Foto', servindoCNC: 'Já serve na CNC', servindoQual: 'Onde serve', restricoes: 'Restrições',
   titulo: 'Título', data: 'Data', inicio: 'Início', fim: 'Término', local: 'Local', tipo: 'Tipo', ministerio: 'Ministério', descricao: 'Descrição', escala: 'Escala',
   cancelado: 'Não haverá culto', naEscala: 'Na escala', pessoas: 'Pessoas do acesso', 'sensiveis.ver': 'Dados sensíveis', 'exportar.ver': 'Exportar planilha'};
 const rotuloCampoEq = k => CAMPOS_EQ[k] || (/^(\w+)\.(\w+)$/.test(k) ? `${NOME_AREA_EQ[k.split('.')[0]] || k.split('.')[0]} · ${({ver: 'ver', editar: 'criar/editar', excluir: 'excluir'})[k.split('.')[1]]}` : k);
@@ -2623,6 +2637,8 @@ function abrirAcesso(a) {
   eq.editando = a || null;
   eqForm.reset();
   eq.grupo = a ? pessoasDe(a) : [];
+  try { eq.travadas = a ? JSON.parse(a.fichasTravadas || '[]') : []; } catch { eq.travadas = []; }
+  $('#eq-trava-busca').value = ''; $('#eq-trava-sug').hidden = true; desenharTravadas();
   $('#eq-compartilhado').checked = a?.compartilhado === 'Sim';
   $('#eq-form-tit').textContent = a ? 'Editar acesso' : 'Novo acesso';
   $('#eq-pessoa').value = ''; $('#eq-sugestoes').hidden = true;
@@ -2723,11 +2739,25 @@ $('#eq-copiar').addEventListener('click', async () => {
   const t = `Usuário: ${$('#eq-usuario').value.trim().toLowerCase()}\nSenha: ${$('#eq-senha').value.trim()}`;
   try { await navigator.clipboard.writeText(t); aviso('Usuário e senha copiados!'); } catch { aviso('Não consegui copiar. Selecione e copie à mão.', true); }
 });
+/* fichas travadas: a pessoa vê, mas não muda nada nelas */
+function desenharTravadas() {
+  $('#eq-travadas').innerHTML = (eq.travadas || []).map((id, i) => { const r = registros.find(x => x.id === id);
+    return `<span class="eq-gente trava">🔒 ${esc(r ? r.nome : 'Ficha apagada')}<button type="button" data-eq-destravar="${i}" aria-label="Destravar ${esc(r ? r.nome : '')}">&times;</button></span>`; }).join('');
+}
+$('#eq-trava-busca').addEventListener('input', () => {
+  const b = semAcento($('#eq-trava-busca').value.trim());
+  const l = b ? registros.filter(r => semAcento(r.nome).includes(b) && !(eq.travadas || []).includes(r.id)).slice(0, 6) : [];
+  $('#eq-trava-sug').hidden = !b;
+  $('#eq-trava-sug').innerHTML = l.length ? l.map(r => `<button type="button" data-eq-travar="${esc(r.id)}"><b>${esc(r.nome)}</b><small>travar esta ficha</small></button>`).join('') : '<div class="vazio">Ninguém com esse nome</div>';
+});
+$('#eq-trava-sug').addEventListener('click', e => { const b = e.target.closest('[data-eq-travar]'); if (!b) return;
+  (eq.travadas ||= []).push(b.dataset.eqTravar); $('#eq-trava-busca').value = ''; $('#eq-trava-sug').hidden = true; desenharTravadas(); });
+$('#eq-travadas').addEventListener('click', e => { const b = e.target.closest('[data-eq-destravar]'); if (b) { eq.travadas.splice(+b.dataset.eqDestravar, 1); desenharTravadas(); } });
 eqForm.addEventListener('submit', async e => {
   e.preventDefault();
   const acesso = {id: eq.editando?.id, nome: $('#eq-nome').value.trim(), usuario: $('#eq-usuario').value.trim().toLowerCase(), senha: $('#eq-senha').value.trim(),
     telefone: digitos($('#eq-tel').value), ativo: $('#eq-ativo').checked ? 'Sim' : 'Não', perfil: eqForm.dataset.perfil, permissoes: permsDoForm(), membroId: eqForm.dataset.membro || '',
-    compartilhado: $('#eq-compartilhado').checked ? 'Sim' : '', pessoas: $('#eq-compartilhado').checked ? eq.grupo : []};
+    compartilhado: $('#eq-compartilhado').checked ? 'Sim' : '', pessoas: $('#eq-compartilhado').checked ? eq.grupo : [], fichasTravadas: eq.travadas || []};
   if (acesso.compartilhado && eq.grupo.length < 2) { aviso('No acesso compartilhado, escolha pelo menos 2 pessoas.', true); $('#eq-pessoa').focus(); return; }
   if (!acesso.nome) { aviso(acesso.compartilhado ? 'Dê um nome ao acesso (ex.: Pastores).' : 'Escolha a pessoa ou escreva o nome.', true); $('#eq-pessoa').focus(); return; }
   if (!acesso.usuario) { aviso('Preencha o usuário.', true); $('#eq-usuario').focus(); return; }
