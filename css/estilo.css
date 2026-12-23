@@ -1408,3 +1408,4 @@ html[data-tema=escuro] .eq-comp{background:#16241D}
 .veu .senha-caixa p{margin-bottom:4px}
 .eq-filtros select{width:auto;flex:0 0 auto;min-width:180px;padding-right:36px}
 @media (max-width:720px){ .eq-filtros select{flex:1 1 140px;min-width:0} .veu .eq-form{border-radius:0;padding:18px 16px 30px} }
+[hidden]{display:none!important}

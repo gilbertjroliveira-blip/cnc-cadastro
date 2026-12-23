@@ -33,16 +33,16 @@ def escurecer(rgb):  # fundo claro -> fundo escuro
     if l < 0.72: return None
     neutro = s < 0.5 or (s * (1 - abs(2 * l - 1))) < 0.12
     if neutro:  # brancos e azuis bem claros
-        return colorsys.hls_to_rgb(0.63, 0.085 + (1 - l) * 0.72, 0.07)
-    return colorsys.hls_to_rgb(h, 0.17 + (1 - l) * 0.3, min(s, 0.32))  # selos coloridos claros
+        return colorsys.hls_to_rgb(0.61, 0.03 + (1 - l) * 0.55, 0.16)
+    return colorsys.hls_to_rgb(h, 0.09 + (1 - l) * 0.3, min(s, 0.55))  # selos coloridos claros
 def clarear(rgb):  # texto escuro -> texto claro
     h, l, s = colorsys.rgb_to_hls(*rgb)
     if l > 0.55: return None
     if s < 0.2 or (0.58 < h < 0.7 and l < 0.3):  # cinzas e azul-marinho
-        return colorsys.hls_to_rgb(0.62, 0.9 - l * 0.35, 0.06)
+        return colorsys.hls_to_rgb(0.17, 0.86 - l * 0.3, 0.08)
     return colorsys.hls_to_rgb(h, 0.72, min(1, s))  # azul, verde, vermelho... mais claros
 
-VAR_TXT = {'var(--marinho)': '#ECEEF2', 'var(--texto)': '#ECEEF2', 'var(--azul)': '#9DB2E0', 'var(--marinho2)': '#D5D9E0', 'var(--verde)': '#4CD394', 'var(--vermelho)': '#FF8A92'}
+VAR_TXT = {'var(--marinho)': '#DEDED2', 'var(--texto)': '#DEDED2', 'var(--azul)': '#8EB1DB', 'var(--marinho2)': '#C9C8BE', 'var(--verde)': '#4CD394', 'var(--vermelho)': '#FF8A92'}
 COR = re.compile(r'#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|\bwhite\b|rgba?\([^)]*\)')
 
 def troca_cores(valor, modo):
