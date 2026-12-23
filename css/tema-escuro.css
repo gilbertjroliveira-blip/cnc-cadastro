@@ -396,3 +396,7 @@ html[data-tema=escuro] .tp-cab>span{color:#6E8CC0}
 html[data-tema=escuro] .tp-ver,html[data-tema=escuro] .tp-item{color:#DEDED2}
 html[data-tema=escuro] .tp-det,html[data-tema=escuro] .tp-vazio{color:#B8C2D2}
 html[data-tema=escuro] .tp-vazio{background:rgba(142,177,219,.07)}
+/* caixinhas marcadas da Equipe: azul com o sinal de marcado claro */
+html[data-tema=escuro] .eq-chk input:checked+i{background:#2B5BC4;border-color:#5F95D3}
+html[data-tema=escuro] .eq-chk input:checked+i::after{border:3px solid #F2F2EA;border-top:0;border-right:0}
+html[data-tema=escuro] .eq-chk i{border-color:#3A4A66}
