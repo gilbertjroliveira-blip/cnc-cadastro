@@ -1364,36 +1364,37 @@ async function atualizarScript(btn) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-atualizar-script]'); if (b) atualizarScript(b); });
 
 /* ---------- enviar imagem + mensagem no WhatsApp ----------
-   Celular: abre o Compartilhar com a imagem e a mensagem juntas.
-   Computador: mostra a imagem e as opções: Compartilhar do Windows/Mac (imagem e texto juntos, se o navegador deixar),
+   O que vai é a IMAGEM (ela já tem todas as informações). Só a imagem, sem texto junto: com texto, o WhatsApp
+   às vezes manda só o texto e larga a imagem.
+   Celular: abre o Compartilhar com a imagem. Computador: mostra a imagem e as opções: Compartilhar do Windows/Mac,
    copiar a imagem e abrir o WhatsApp (é só colar com Ctrl+V) ou baixar. */
 async function enviarComImagem(blob, nome, texto, tel = '') {
   const arq = new File([blob], nome, {type: blob.type || 'image/png'});
   const pode = !!(navigator.canShare && navigator.canShare({files: [arq]}));
   const toque = matchMedia('(pointer: coarse)').matches;
   if (toque && pode) {
-    try { await navigator.share({files: [arq], text: texto}); return; }
+    try { await navigator.share({files: [arq]}); return; }
     catch (err) { if (err.name === 'AbortError') return; } // sem permissão (demorou a gerar): mostra o botão abaixo
   }
   const url = URL.createObjectURL(blob);
-  abrirFolha(cabFolha('Enviar no WhatsApp', 'A imagem vai junto com a mensagem.')
+  abrirFolha(cabFolha('Enviar a imagem no WhatsApp', 'Vai a imagem pronta, com todas as informações.')
     + `<img class="wz-previa" src="${url}" alt="Imagem que vai ser enviada">
     <div class="esc-pub">
-      ${pode ? `<button type="button" class="pub-op" id="wz-share"><span class="pub-ic verde">${ICONE_WHATS}</span><b>${toque ? 'Enviar no WhatsApp' : 'Enviar pelo WhatsApp do computador'}</b><small>${toque ? 'Escolha o WhatsApp e a conversa' : 'Abre o Compartilhar: escolha o WhatsApp e a conversa. Imagem e mensagem vão juntas'}</small></button>` : ''}
+      ${pode ? `<button type="button" class="pub-op" id="wz-share"><span class="pub-ic verde">${ICONE_WHATS}</span><b>${toque ? 'Enviar no WhatsApp' : 'Enviar pelo WhatsApp do computador'}</b><small>${toque ? 'Escolha o WhatsApp e a conversa' : 'Abre o Compartilhar do Windows: escolha o WhatsApp e a conversa. A imagem vai direto'}</small></button>` : ''}
       ${toque ? '' : `<button type="button" class="pub-op" id="wz-copiar"><span class="pub-ic ${pode ? '' : 'verde'}">${pode ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>' : ICONE_WHATS}</span><b>Copiar imagem e abrir o WhatsApp</b><small>Na conversa, aperte Ctrl+V para colar a imagem e envie</small></button>`}
       <button type="button" class="pub-op" id="wz-baixar"><span class="pub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><b>Baixar imagem</b><small>Para anexar pelo clipe 📎 do WhatsApp</small></button>
     </div><div class="dica-md" id="wz-passo" hidden></div>`, () => URL.revokeObjectURL(url));
   const passo = h => { $('#wz-passo').innerHTML = h; $('#wz-passo').hidden = false; };
   $('#wz-share')?.addEventListener('click', async () => {
-    try { await navigator.share({files: [arq], text: texto}); fecharFolha(); }
+    try { await navigator.share({files: [arq]}); fecharFolha(); }
     catch (err) { if (err.name !== 'AbortError') passo('O Compartilhar não abriu aqui. Use <b>Copiar imagem e abrir o WhatsApp</b>.'); }
   });
   $('#wz-copiar')?.addEventListener('click', async () => {
     let copiou = false;
     try { const png = blob.type === 'image/png' ? blob : await paraPng(arq); await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); copiou = true; } catch {}
     if (!copiou) baixar(blob, nome);
-    window.open(`https://wa.me/${tel.length >= 10 ? '55' + tel : ''}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
-    passo(copiou ? '<b>✅ Imagem copiada!</b> No WhatsApp: escolha a conversa, clique na caixa de mensagem, aperte <b>Ctrl+V</b> para colar a imagem e depois <b>Enter</b>. A mensagem já vai junto, como legenda.'
+    window.open(tel.length >= 10 ? `https://wa.me/55${tel}` : 'https://web.whatsapp.com/', '_blank', 'noopener');
+    passo(copiou ? '<b>✅ Imagem copiada!</b> No WhatsApp: escolha a conversa, clique na caixa de mensagem, aperte <b>Ctrl+V</b> para colar a imagem e depois <b>Enter</b>. (Usa o WhatsApp instalado no computador? Abra ele e cole do mesmo jeito.)'
                  : '<b>A imagem foi baixada.</b> No WhatsApp, clique no clipe 📎 > Fotos e vídeos e escolha o arquivo baixado.');
   });
   $('#wz-baixar').addEventListener('click', () => { baixar(blob, nome); passo('Imagem baixada. No WhatsApp, clique no clipe 📎 > Fotos e vídeos e escolha o arquivo.'); });
