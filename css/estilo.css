@@ -1452,3 +1452,66 @@ button.whats{border:0;cursor:pointer;padding:0}
 .eq-trava-campo{margin-top:6px}
 .eq-trava-campo label small{font-weight:600;color:var(--suave);text-transform:none;letter-spacing:0}
 .eq-gente.trava{background:#FFF4DA;color:#7A5300}
+
+/* ===== escala colorida por função (mesmas cores das escalas na ficha) ===== */
+.et.c1{background:#DCE7FF;color:#1D4EBA}
+.fx-c1{--fb:#DCE7FF;--ft:#1D4EBA}.fx-c2{--fb:#E3F4EC;--ft:#14724C}.fx-c3{--fb:#EDE7FA;--ft:#5B3BB5}.fx-c4{--fb:#FFF2DB;--ft:#9A5B00}.fx-c5{--fb:#E0F2FE;--ft:#0369A1}
+.fx-c6{--fb:#FCE7F3;--ft:#BE185D}.fx-c8{--fb:#FFE4DC;--ft:#C2410C}.fx-c9{--fb:#FBE3E7;--ft:#A3122A}.fx-c10{--fb:#DDF5F2;--ft:#0F766E}
+.esc-cabeca span i{font-style:normal;display:inline-block;background:var(--fb);color:var(--ft);padding:4px 10px;border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esc-cel .esc-rot{color:var(--ft)}
+.esc-cel .esc-p:not(.alerta):not(.falta){background:var(--fb);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ft) 24%,transparent)}
+.esc-cel .esc-p.trava:not(.alerta):not(.falta){box-shadow:inset 0 0 0 2px var(--ft)}
+.esc-cel .esc-p:not(.alerta):not(.falta) .esc-nome{color:var(--ft)}
+.ag-f{font-style:normal;font-weight:800;color:var(--ft)}
+.esc-q small.sem-hora{color:var(--vermelho)}
+.esc-q small.esc-min,.ag-det.ag-min{color:#5B3BB5}
+.selo.varios{background:#EDE7FA;color:#5B3BB5}
+/* rodapé da escala: clicar no nome mostra os dias */
+button.esc-barra{border:0;background:none;font-family:inherit;cursor:pointer;text-align:left;padding:6px 8px;margin:-6px -8px;border-radius:12px;width:calc(100% + 16px)}
+button.esc-barra:hover{background:rgba(29,78,186,.08)}
+.esc-det{animation:escEntra .32s ease}
+@keyframes escEntra{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.esc-det-cab{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.esc-det-cab .pilula svg{width:15px;height:15px}
+.esc-det-cab p{margin:2px 0 0}
+.esc-det-resumo{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.esc-det-f{display:inline-flex;align-items:center;gap:4px;background:var(--fb);color:var(--ft);border-radius:999px;padding:5px 11px;font-weight:800;font-size:12.5px}
+.esc-det-f.faltou{opacity:.55;text-decoration:line-through}
+.esc-det-lista{display:grid;gap:8px;margin-top:10px}
+.esc-det-dia{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #E6ECF7;border-radius:16px;padding:8px 12px 8px 8px;cursor:pointer;font-family:inherit;text-align:left;color:inherit;width:100%}
+.esc-det-dia:hover{border-color:var(--azul)}
+.esc-det-q{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.esc-det-q b{font-size:14px;font-weight:800;color:var(--marinho)}
+.esc-det-q small{font-size:12px;font-weight:700;color:var(--suave)}
+.esc-det-fs{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+@media (max-width:640px){.esc-det-dia{flex-wrap:wrap}.esc-det-fs{justify-content:flex-start;width:100%;padding-left:60px}}
+/* bloqueio */
+.bloq{display:flex;gap:12px;align-items:flex-start;background:#FFF1F2;border:1px solid #F5CDD1;border-radius:16px;padding:14px 16px;margin:6px 0 10px;color:#7A1D25}
+.bloq-ic svg{width:22px;height:22px;color:var(--vermelho)}
+.bloq ul{margin:0;padding-left:18px;font-size:14px;font-weight:600;line-height:1.55}
+/* montar mês */
+.mt-horas{display:grid;gap:8px;margin:6px 0 12px}
+.mt-hora{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#F7F9FD;border-radius:14px;padding:8px 12px}
+.mt-hora span{display:flex;flex-direction:column}
+.mt-hora b{font-weight:800;color:var(--marinho);font-size:14px}
+.mt-hora small{font-size:12px;font-weight:600;color:var(--suave)}
+.mt-hora input{width:120px;font:700 15px Montserrat,sans-serif;border:1.5px solid #DCE5F5;border-radius:10px;padding:7px 8px;background:#fff;color:var(--marinho)}
+/* vários dias + resumo */
+.ag-varios-caixa{margin:-4px 0 12px}
+.ag-varios{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--marinho);cursor:pointer}
+.ag-varios input{width:18px;height:18px;accent-color:var(--azul)}
+.ag-varios-caixa .fc-campo{margin:10px 0 0}
+.ag-varios-info{display:block;font-size:12.5px;font-weight:600;color:#5B3BB5;margin-top:6px}
+.ag-varios-info:empty{display:none}
+.ag-lista-cab{flex-wrap:wrap;gap:8px}
+.ag-resumo-btn{margin-left:auto}
+.ag-resumo-btn svg{width:16px;height:16px}
+.rs-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 2px}
+.rs-mes b{font-weight:900;font-size:18px;color:var(--marinho);min-width:150px;text-align:center}
+.rs-conta{text-align:center;font-weight:700;color:var(--suave);font-size:13.5px;margin:0 0 8px}
+.pb-caixa{display:grid;gap:8px;margin:4px 0 10px}
+.pb-foto{width:100%;max-height:260px;object-fit:contain;border-radius:18px;background:#F2F6FD}
+.pb-msg{width:100%;font:600 14.5px/1.5 Montserrat,sans-serif;border:1.5px solid #DCE5F5;border-radius:14px;padding:10px 12px;resize:vertical;color:var(--marinho);background:#fff}
+.pb-msg:focus{outline:none;border-color:var(--azul)}
+.pb-msg{font-size:16px}
+@media (max-width:640px){.pb-foto{max-height:170px}.pb-msg{min-height:0}#pb-msg{height:132px}}
