@@ -2448,6 +2448,8 @@ const capital = t => t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
 const pessoasDe = a => { try { return JSON.parse(a.pessoas || '[]'); } catch { return []; } };
 // p (opcional): uma das pessoas de um acesso compartilhado
 function linkWhatsAcesso(a, p) {
+  // acesso compartilhado: abre o WhatsApp sem número; quem envia escolhe os contatos (pode marcar vários)
+  if (p === 'todos') return `https://wa.me/?text=${encodeURIComponent(`Olá! 🙏\nEste é o acesso *${a.nome}* (compartilhado) ao site da CNC Church:\n\n🌐 ${SITE_URL}\n👤 Usuário: *${a.usuario}*\n🔑 Senha: *${a.senha}*\n\nGuarde esta mensagem. Se esquecer a senha, é só falar comigo.`)}`;
   let tel = digitos(p ? p.tel : a.telefone); if (tel.length < 10) return '';
   if (tel.length <= 11) tel = '55' + tel;
   const txt = `Olá, ${primeiroNome(p ? p.nome : a.nome)}! 🙏\n${p ? `Este é o acesso *${a.nome}* (compartilhado) ao site da CNC Church:` : 'Este é o seu acesso ao site da CNC Church:'}\n\n🌐 ${SITE_URL}\n👤 Usuário: *${a.usuario}*\n🔑 Senha: *${a.senha}*\n\nGuarde esta mensagem. Se esquecer a senha, é só falar comigo.`;
@@ -2493,7 +2495,7 @@ function desenharEquipe() {
   $('#eq-pessoas').innerHTML = `<div class="eq-linha eq-cab"><span></span><span>Pessoa</span><span>Perfil</span><span>Pode mexer em</span><span>Último acesso</span><span></span></div>`
     + ordem.map(a => {
       const comp = a.compartilhado === 'Sim', gente = pessoasDe(a);
-      const w = comp ? '' : linkWhatsAcesso(a), ver = eq.verSenha.has(a.id);
+      const w = linkWhatsAcesso(a, comp ? 'todos' : null), ver = eq.verSenha.has(a.id);
       return `<div class="eq-linha${a.ativo === 'Não' ? ' bloqueado' : ''}">
         <span class="eq-av${a.perfil === 'admin' ? ' adm' : ''}${comp ? ' comp' : ''}">${comp ? '👥' : esc(iniciais(a.nome))}</span>
         <span class="eq-pessoa"><b>${esc(a.nome)}${a.usuario === eu ? ' (você)' : ''}</b>${comp ? `<small class="eq-comp-info">👥 Compartilhado: ${esc(gente.map(x => primeiroNome(x.nome)).join(', '))}</small>` : ''}<small>usuário: ${esc(a.usuario)}${ver ? ` · senha: <b class="eq-senha-ver">${esc(a.senha)}</b>` : ''}</small></span>
@@ -2502,7 +2504,7 @@ function desenharEquipe() {
         <span class="eq-ult">${a.ultimoAcesso ? quando(a.ultimoAcesso) : 'Ainda não entrou'}<span class="eq-estado${a.ativo === 'Não' ? ' off' : ''}">${a.ativo === 'Não' ? 'Bloqueado' : 'Ativo'}</span></span>
         <span class="eq-botoes">
           <button type="button" class="eq-mini" data-eq-senha="${esc(a.id)}" title="${ver ? 'Esconder' : 'Ver'} a senha">${ver ? ICONE_EQ.olhoX : ICONE_EQ.olho}</button>
-          ${w ? `<a class="eq-mini verde" href="${w}" target="_blank" rel="noopener" title="Mandar usuário e senha no WhatsApp">${ICONE_WHATS}</a>` : ''}
+          ${w ? `<a class="eq-mini verde" href="${w}" target="_blank" rel="noopener" title="${comp ? 'Mandar no WhatsApp (você escolhe para quem)' : 'Mandar usuário e senha no WhatsApp'}">${ICONE_WHATS}</a>` : ''}
           <button type="button" class="eq-mini" data-eq-editar="${esc(a.id)}" title="Editar acesso e permissões">${ICONE_EQ.lapis}</button></span>
       </div>`;
     }).join('')
@@ -2674,8 +2676,8 @@ function senhaSugerida(nome, tel) {
 function atualizarWhatsEq() {
   const a = {nome: $('#eq-nome').value.trim(), usuario: $('#eq-usuario').value.trim().toLowerCase(), senha: $('#eq-senha').value.trim(), telefone: $('#eq-tel').value};
   const comp = $('#eq-compartilhado').checked;
-  const ls = !a.usuario || !a.senha ? [] : comp ? eq.grupo.map(p => [p, linkWhatsAcesso(a, p)]).filter(x => x[1]) : [[null, linkWhatsAcesso(a)]].filter(x => x[1]);
-  $('#eq-envios').innerHTML = ls.map(([p, l]) => `<a class="pilula eq-whats" href="${l}" target="_blank" rel="noopener">${ICONE_WHATS}${p ? 'Enviar para ' + esc(primeiroNome(p.nome)) : 'Enviar usuário e senha no WhatsApp'}</a>`).join('');
+  const ls = !a.usuario || !a.senha ? [] : comp ? [['todos', linkWhatsAcesso(a, 'todos')]] : [[null, linkWhatsAcesso(a)]].filter(x => x[1]);
+  $('#eq-envios').innerHTML = ls.map(([p, l]) => `<a class="pilula eq-whats" href="${l}" target="_blank" rel="noopener">${ICONE_WHATS}${p ? 'Enviar no WhatsApp (você escolhe para quem)' : 'Enviar usuário e senha no WhatsApp'}</a>`).join('');
 }
 // acesso compartilhado: escolhe várias pessoas da lista; o nome vira o nome do grupo (ex.: Pastores)
 function modoCompartilhado() {
