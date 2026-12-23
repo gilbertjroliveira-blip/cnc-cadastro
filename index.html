@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=20261223">
-<link rel="stylesheet" href="css/tema-escuro.css?v=20261223">
+<link rel="stylesheet" href="css/estilo.css?v=20261223b">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261223b">
 <script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
 try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
@@ -44,7 +44,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
     <div class="campo">
       <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
       <div class="corpo"><label class="rotulo" for="login-usuario">Usuário</label>
-        <input type="text" id="login-usuario" autocapitalize="characters" autocomplete="username" required></div>
+        <input type="text" id="login-usuario" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required></div>
     </div>
     <div class="campo">
       <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div>
@@ -53,6 +53,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
     </div>
     <button class="pilula" type="submit" id="btn-entrar">Entrar</button>
     <div class="erro" id="login-erro" role="alert"></div>
+    <button type="button" class="link-senha" id="btn-esqueci">Esqueci minha senha</button>
   </form>
 </section>
 
@@ -67,6 +68,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
         <button data-vista="lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c2 .6 3.5 2.3 3.5 5.2"/></svg>Membros</button>
         <button data-vista="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/></svg>Agenda</button>
         <button data-vista="midias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/></svg>Mídias</button>
+        <button data-vista="equipe" class="nv-equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>Equipe<b class="nv-alerta" id="nv-pedidos" hidden></b></button>
       </nav>
       <button class="sair" id="btn-sair" title="Sair" aria-label="Sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg></button>
     </div>
@@ -150,6 +152,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
         </aside>
 
         <div class="fc-form">
+          <div class="so-ler-aviso" id="ficha-so-ler" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span>Você pode <b>ver</b> esta ficha, mas não editar.</span></div>
           <section class="fc-secao" id="fc-s1">
             <h3 class="fc-tit"><span>1</span>Dados pessoais</h3>
             <div class="fc-campo"><label for="f-nome">Nome completo</label>
@@ -405,6 +408,41 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       </div>
       <input type="file" id="md-entrada" multiple hidden>
     </div>
+
+    <!-- ---------- EQUIPE (só o administrador) ---------- -->
+    <div class="vista" id="vista-equipe">
+      <section class="painel-topo painel-agenda painel-equipe">
+        <div class="topo-raios"></div><div class="topo-arcos"></div>
+        <div class="ceu" aria-hidden="true"><div class="luz"></div><div class="faixa " style="top:8%;animation-duration:95s;animation-delay:-10s"><svg viewBox="0 0 120 64" style="width:150px;opacity:0.14;animation-duration:7s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa " style="top:30%;animation-duration:140s;animation-delay:-70s"><svg viewBox="0 0 120 64" style="width:240px;opacity:0.05;animation-duration:9s"><g class="cheia"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa so-pc" style="top:16%;animation-duration:80s;animation-delay:-40s"><svg viewBox="0 0 120 64" style="width:90px;opacity:0.18;animation-duration:6s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa " style="top:52%;animation-duration:120s;animation-delay:-95s"><svg viewBox="0 0 120 64" style="width:180px;opacity:0.1;animation-duration:8s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa so-pc" style="top:62%;animation-duration:170s;animation-delay:-30s"><svg viewBox="0 0 120 64" style="width:300px;opacity:0.04;animation-duration:10s"><g class="cheia"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div><div class="faixa so-pc" style="top:40%;animation-duration:70s;animation-delay:-55s"><svg viewBox="0 0 120 64" style="width:70px;opacity:0.16;animation-duration:5s"><g class="contorno"><path d="M34 58h58a17 17 0 0 0 3-33.7A25 25 0 0 0 48 17a19 19 0 0 0-30 14A13.5 13.5 0 0 0 34 58z"/></g></svg></div></div>
+        <div class="topo-dentro">
+          <div class="topo-data">Acessos e permissões</div>
+          <h1 class="topo-saudacao">Equipe <em>da CNC Church</em></h1>
+          <p class="topo-resumo" id="eq-resumo">Carregando...</p>
+          <button type="button" class="pilula branco" id="eq-novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Novo acesso</button>
+        </div>
+      </section>
+      <div class="eq">
+        <div id="eq-pedidos-topo"></div>
+        <div class="cartao eq-cartao">
+          <div class="ag-abas eq-abas" role="tablist">
+            <button type="button" class="ativo" data-eq-aba="pessoas">Pessoas com acesso</button>
+            <button type="button" data-eq-aba="historico">Histórico</button>
+            <button type="button" data-eq-aba="pedidos">Pedidos de senha <b id="eq-qtd-pedidos"></b></button>
+          </div>
+          <div id="eq-pessoas"></div>
+          <div id="eq-historico" hidden>
+            <div class="eq-filtros">
+              <select id="eq-h-pessoa" aria-label="Pessoa"><option value="">Todas as pessoas</option></select>
+              <select id="eq-h-area" aria-label="Parte do site"><option value="">Todas as partes</option><option value="membros">Membros</option><option value="agenda">Agenda</option><option value="escala">Escala</option><option value="midias">Mídias</option><option value="equipe">Equipe</option><option value="acesso">Entradas no site</option><option value="seguranca">Segurança</option></select>
+              <label class="md-busca eq-busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="eq-h-busca" placeholder="Buscar (ex.: nome do membro)"></label>
+              <button type="button" class="pilula claro peq" id="eq-h-baixar">Baixar histórico</button>
+            </div>
+            <div id="eq-h-lista"></div>
+          </div>
+          <div id="eq-pedidos" hidden></div>
+        </div>
+      </div>
+    </div>
   </main>
 </section>
 
@@ -472,10 +510,65 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
   </div>
 </div>
 <aside class="avisos" id="avisos" aria-label="Aniversários"></aside>
+<div class="veu eq-veu" id="eq-veu">
+  <form class="cartao eq-form" id="eq-form" novalidate autocomplete="off">
+    <div class="ag-form-cab"><h3 id="eq-form-tit">Novo acesso</h3><button type="button" class="ag-fechar" data-eq-fechar aria-label="Fechar">&times;</button></div>
+    <div class="eq-grade">
+      <div class="eq-dados">
+        <label class="eq-chave eq-comp"><input type="checkbox" id="eq-compartilhado"><span><b>Acesso compartilhado</b><small>Mais de uma pessoa usa o mesmo usuário e senha (ex.: os pastores) e todas veem a mesma coisa</small></span></label>
+        <div class="fc-campo"><label for="eq-pessoa" id="eq-pessoa-rot">Pessoa (da lista de membros)</label>
+          <input type="text" id="eq-pessoa" placeholder="Digite o nome para buscar" autocomplete="off">
+          <div class="eq-sugestoes" id="eq-sugestoes" hidden></div>
+          <div class="eq-dica" id="eq-pessoa-info"></div>
+          <div class="eq-grupo" id="eq-grupo" hidden></div></div>
+        <div class="fc-campo"><label for="eq-nome" id="eq-nome-rot">Nome</label><input type="text" id="eq-nome" autocomplete="off" placeholder="Nome da pessoa"></div>
+        <div class="fc-campo"><label for="eq-usuario">Usuário <span class="eq-auto">preenchido sozinho</span></label><input type="text" id="eq-usuario" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="ex.: ana.souza"></div>
+        <div class="fc-campo"><label for="eq-senha">Senha fixa <span class="eq-auto">preenchida sozinha</span></label>
+          <div class="eq-senha"><input type="text" id="eq-senha" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="ex.: Ana678"><button type="button" class="pilula claro peq" id="eq-copiar">Copiar</button></div>
+          <div class="eq-dica">Primeiro nome + <b>3 últimos números do telefone</b>. Você pode mudar. <b>A pessoa não consegue trocar.</b></div></div>
+        <div class="fc-campo" id="eq-tel-campo"><label for="eq-tel">WhatsApp da pessoa</label><input type="tel" id="eq-tel" inputmode="tel" placeholder="(__) _____-____"></div>
+        <label class="eq-chave"><input type="checkbox" id="eq-ativo" checked><span><b>Acesso ativo</b><small>Desligue para bloquear na hora</small></span></label>
+        <div class="eq-envios" id="eq-envios"></div>
+      </div>
+      <div class="eq-perms">
+        <div class="fc-rot">Perfil pronto <small>preenche as permissões abaixo</small></div>
+        <div class="eq-perfis" id="eq-perfis"></div>
+        <div class="fc-rot" style="margin-top:16px">O que pode fazer em cada parte do site</div>
+        <div class="eq-tabela" id="eq-tabela"></div>
+        <label class="eq-chave"><input type="checkbox" data-perm="sensiveis.ver"><span><b>Ver dados sensíveis da ficha</b><small>Telefone e observações / cuidados pastorais</small></span></label>
+      </div>
+    </div>
+    <div class="ag-confirmar" id="eq-confirmar" hidden>
+      <span>Apagar este acesso? A pessoa não entra mais (o histórico continua).</span>
+      <button type="button" class="pilula claro peq" id="eq-apagar-nao">Cancelar</button>
+      <button type="button" class="pilula peq" style="background:var(--vermelho);box-shadow:none" id="eq-apagar-sim">Sim, apagar</button>
+    </div>
+    <div class="rodape-form">
+      <button type="button" class="pilula perigo peq" id="eq-apagar">Apagar acesso</button>
+      <span class="esp"></span>
+      <button type="button" class="pilula claro peq" data-eq-fechar>Cancelar</button>
+      <button type="submit" class="pilula peq" id="eq-salvar">Salvar acesso</button>
+    </div>
+  </form>
+</div>
+
+<div class="veu senha-veu" id="senha-veu">
+  <div class="cartao senha-caixa">
+    <div class="senha-icone">🔑</div>
+    <h3>Esqueceu a senha?</h3>
+    <p>A senha é <b>fixa</b> e é definida pela liderança da CNC Church. <b>Entre em contato com o responsável</b> (desenvolvedor ou pastor) para receber sua senha.</p>
+    <div class="fc-campo"><label for="senha-quem">Seu usuário ou seu nome</label><input type="text" id="senha-quem" autocapitalize="none" autocomplete="off"></div>
+    <button type="button" class="pilula" id="senha-avisar">Avisar o responsável</button>
+    <a class="pilula eq-whats" id="senha-whats" target="_blank" rel="noopener" hidden>Chamar no WhatsApp</a>
+    <button type="button" class="pilula claro" id="senha-voltar">Voltar</button>
+    <div class="senha-ok" id="senha-ok" hidden>Pronto! O responsável foi avisado e vai te passar a senha.</div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 <div id="impressao" aria-hidden="true"></div>
 
-<script src="js/config.js?v=20261223"></script>
-<script src="js/app.js?v=20261223"></script>
+<script src="js/config.js?v=20261223b"></script>
+<script src="js/app.js?v=20261223b"></script>
 </body>
 </html>

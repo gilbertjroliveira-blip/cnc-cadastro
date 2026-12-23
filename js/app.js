@@ -1,6 +1,4 @@
 (() => {
-const USUARIO = 'CNC';
-const SENHA = 'Jesus';
 const CHAVE_DADOS = 'cnc-membros-v1';
 const CHAVE_SESSAO = 'cnc-sessao';
 const CHAVE_VISTA = 'cnc-vista';
@@ -90,13 +88,12 @@ async function excluir(id) {
 }
 
 /* ---------- login ---------- */
-$('#login-usuario').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
 $('#form-login').addEventListener('submit', async e => {
   e.preventDefault();
-  const usuario = $('#login-usuario').value.trim();
+  const usuario = $('#login-usuario').value.trim().toLowerCase();
   const senha = $('#login-senha').value.trim();
   $('#login-erro').textContent = '';
-  if (usuario !== USUARIO || senha !== SENHA) { $('#login-erro').textContent = 'Usuário ou senha incorretos.'; return; }
+  if (!usuario || !senha) { $('#login-erro').textContent = 'Preencha o usuário e a senha.'; return; }
   sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify({usuario, senha}));
   sessionStorage.removeItem(CHAVE_VISTA);
   await abrirApp($('#btn-entrar'));
@@ -117,14 +114,15 @@ async function abrirApp(btn) {
     espera.innerHTML = '<span class="girando"></span>Carregando as fichas...';
     document.body.appendChild(espera);
   }
-  try { await carregar(); }
+  let etapa = 'entrar';
+  try { await entrar(); etapa = 'carregar'; await carregar(); }
   catch (err) {
     if (btn) carregando(btn, false);
     if (espera) espera.remove();
     sessionStorage.removeItem(CHAVE_SESSAO);
     document.documentElement.classList.remove('logado');
     $('#tela-login').style.display = ''; $('#tela-app').style.display = 'none';
-    $('#login-erro').textContent = 'Não consegui abrir a planilha: ' + err.message;
+    $('#login-erro').textContent = etapa === 'entrar' ? err.message : 'Não consegui abrir a planilha: ' + err.message;
     return;
   }
   if (espera) espera.remove();
@@ -141,15 +139,45 @@ async function abrirApp(btn) {
       [planilhaSemFoto && 'as fotos', planilhaSemServindo && 'a resposta "Já está servindo na CNC?"'].filter(Boolean).join(' nem ');
   }
   atualizarTudo();
-  setTimeout(() => carregarMidias(), 1500);
-  setTimeout(() => verificarScript(), 2500);
+  if (pode('midias.ver')) setTimeout(() => carregarMidias(), 1500);
+  if (ehAdmin()) { setTimeout(() => verificarScript(), 2500); setTimeout(() => carregarEquipe(), 1200); }
   const v = btn ? {} : lerVista();
   if (v.vista === 'ficha' && v.id && registros.some(r => r.id === v.id)) abrirFicha(v.id);
-  else irPara(['inicio', 'ficha', 'lista', 'agenda', 'midias'].includes(v.vista) ? v.vista : 'inicio', false);
+  else irPara(['inicio', 'ficha', 'lista', 'agenda', 'midias', 'equipe'].includes(v.vista) && podeVista(v.vista) ? v.vista : 'inicio', false);
 }
+
+/* ---------- acessos e permissões ----------
+   Quem entra recebe da planilha o que pode fazer. Aqui só escondemos os botões; quem barra de verdade é o script da planilha. */
+const AREAS_PERM = {membros: ['ver', 'editar', 'excluir'], agenda: ['ver', 'editar', 'excluir'], escala: ['ver', 'editar'], midias: ['ver', 'editar', 'excluir'], exportar: ['ver'], sensiveis: ['ver']};
+const TODAS_PERM = Object.entries(AREAS_PERM).flatMap(([a, ns]) => ns.map(n => a + '.' + n));
+const ehAdmin = () => { const s = sessao(); return !NUVEM || !!(s && s.admin); };
+const pode = p => { const s = sessao(); return ehAdmin() || !!(s && (s.permissoes || []).includes(p)); };
+function podeVista(v) {
+  return v === 'inicio' || (v === 'ficha' && pode('membros.ver')) || (v === 'lista' && pode('membros.ver'))
+    || (v === 'agenda' && (pode('agenda.ver') || pode('escala.ver'))) || (v === 'midias' && pode('midias.ver')) || (v === 'equipe' && ehAdmin());
+}
+async function entrar() {
+  if (!NUVEM) return;
+  const j = await chamar('entrar');
+  const s = sessao() || {};
+  // planilha antiga (sem acessos) não manda permissões: trata como administrador
+  Object.assign(s, {nome: j.nome || s.usuario, perfil: j.perfil || 'admin', admin: j.permissoes ? !!j.admin : true, permissoes: j.permissoes || TODAS_PERM});
+  sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(s));
+  aplicarPermissoes();
+}
+function aplicarPermissoes() {
+  const h = document.documentElement;
+  [...h.classList].filter(c => c.startsWith('sem-') || c === 'nao-admin').forEach(c => h.classList.remove(c));
+  TODAS_PERM.forEach(p => { if (!pode(p)) h.classList.add('sem-' + p.replace('.', '-')); });
+  if (!ehAdmin()) h.classList.add('nao-admin');
+  $$('nav button[data-vista]').forEach(b => { b.hidden = !podeVista(b.dataset.vista) || (b.dataset.vista === 'ficha' && !pode('membros.editar')); });
+  if (!pode('agenda.ver') && pode('escala.ver')) agAba = 'escala';
+}
+const semPermissao = () => aviso('Você não tem permissão para isso. Fale com o responsável.', true);
 
 /* ---------- navegação ---------- */
 function irPara(vista, rolar = true) {
+  if (!podeVista(vista)) { semPermissao(); vista = 'inicio'; }
   $$('.vista').forEach(v => v.classList.toggle('ativa', v.id === 'vista-' + vista));
   $$('nav button').forEach(b => b.classList.toggle('ativo', b.dataset.vista === vista));
   $('#avisos').hidden = vista === 'ficha'; // não cobre o formulário
@@ -158,6 +186,7 @@ function irPara(vista, rolar = true) {
   if (vista === 'lista') desenharLista();
   if (vista === 'agenda') desenharAgenda();
   if (vista === 'midias') { desenharMidias(); carregarMidias(); }
+  if (vista === 'equipe') carregarEquipe();
   if (rolar) window.scrollTo({top: 0, behavior: 'smooth'});
   sessionStorage.setItem(CHAVE_VISTA, JSON.stringify({vista, id: vista === 'ficha' ? $('#form-ficha').id.value : ''}));
 }
@@ -574,6 +603,7 @@ function novaFicha() {
   $('#btn-excluir').style.display = 'none';
   $('#btn-whats').style.display = 'none';
   $('#carimbo').textContent = '';
+  fichaSoLer(false);
   $('#ficha-niver').hidden = true;
   form.foto.value = '';
   for (const n of ['servindoQual', 'cargoQual', 'restricoes']) form[n].value = ''; // campos escondidos não voltam com o reset
@@ -583,6 +613,7 @@ function novaFicha() {
 }
 function abrirFicha(id) {
   const r = registros.find(x => x.id === id); if (!r) return;
+  if (!pode('membros.ver')) { semPermissao(); return; }
   novaFicha();
   for (const el of form.elements) {
     if (!el.name || !(el.name in r)) continue;
@@ -597,10 +628,20 @@ function abrirFicha(id) {
   $('#ficha-niver').innerHTML = niver && `<i class="bolinho">${ICONE_BOLO}</i>${niver}`;
   const tel = digitos(r.telefone);
   if (tel.length >= 10) { $('#btn-whats').href = 'https://wa.me/55' + tel; $('#btn-whats').style.display = ''; }
-  $('#carimbo').textContent = [r.criadoEm && 'Cadastrado em ' + dataBR(r.criadoEm), r.atualizadoEm && r.atualizadoEm !== r.criadoEm && 'atualizado em ' + dataBR(r.atualizadoEm)].filter(Boolean).join(', ');
+  $('#carimbo').textContent = [r.criadoEm && 'Cadastrado em ' + dataBR(r.criadoEm) + (r.criadoPor ? ' por ' + r.criadoPor : ''),
+    r.atualizadoEm && r.atualizadoEm !== r.criadoEm && 'atualizado em ' + dataBR(r.atualizadoEm) + (r.atualizadoPor ? ' por ' + r.atualizadoPor : '')].filter(Boolean).join(', ');
+  fichaSoLer(!pode('membros.editar'));
   atualizarQual();
   atualizarPrevia();
   irPara('ficha');
+}
+// quem só pode ver: campos travados, sem Salvar
+function fichaSoLer(sim) {
+  $('#ficha-so-ler').hidden = !sim;
+  $('#form-ficha').classList.toggle('so-ler', sim);
+  $$('#form-ficha input, #form-ficha select, #form-ficha textarea').forEach(el => { if (el.type !== 'hidden') el.disabled = sim; });
+  $('#btn-salvar').hidden = sim; $('#btn-excluir').hidden = sim && !pode('membros.excluir');
+  $('#btn-cancelar').textContent = sim ? 'Voltar' : 'Cancelar';
 }
 /* ---------- coluna azul: prévia da pessoa e etapas ---------- */
 function atualizarPrevia() {
@@ -1151,6 +1192,7 @@ function abrirAcoesPessoa(c, e, f, i, aoMudar) {
 /* ---------- cliques na escala do mês ---------- */
 function acaoNaCelula(ev, achar, aoMudarDe) {
   const cel = ev.target.closest('.esc-cel'); if (!cel) return false;
+  if (!pode('escala.editar')) return true;
   const {c, e} = achar(cel), f = cel.dataset.func, aoMudar = aoMudarDe(c, e);
   if (!c) return true;
   if (ev.target.closest('[data-mais]')) { abrirSeletor({c, e, func: f, aoMudar}); return true; }
@@ -1341,10 +1383,10 @@ $('#tema-btn').addEventListener('click', () => {
 
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
-const VERSAO_SCRIPT = 6;
+const VERSAO_SCRIPT = 7;
 let scriptInfo = {};
 async function verificarScript() {
-  if (!NUVEM) return;
+  if (!NUVEM || !ehAdmin()) return;
   try { scriptInfo = await chamar('info'); } catch { return; }
   desenharAvisoScript();
 }
@@ -1646,6 +1688,12 @@ function abrirCompromisso(c = {}) {
   $('#ag-compartilhar').style.display = c.id ? '' : 'none';
   if (c.id) { $('#ag-compartilhar').href = 'https://wa.me/?text=' + encodeURIComponent(textoCompromisso(c)); $('#ag-compartilhar').dataset.agWhats = c.id; }
   $('#ag-confirmar').hidden = true;
+  const edAg = pode('agenda.editar'), edEsc = pode('escala.editar');
+  agForm.classList.toggle('so-ler', !edAg); agForm.classList.toggle('sem-escala', !edEsc);
+  $$('#ag-form > .fc-campo input, #ag-form > .fc-campo textarea, #ag-form > .fc-duas input').forEach(el => { el.readOnly = !edAg; });
+  $('#ag-salvar').hidden = !edAg && !(edEsc && c.id);
+  $('#ag-excluir').hidden = !pode('agenda.excluir');
+  $('#ag-cancelar').textContent = $('#ag-salvar').hidden ? 'Fechar' : 'Cancelar';
   $('#ag-veu').classList.add('ver');
   setTimeout(() => (c.id ? $('#ag-titulo') : $('#ag-titulo')).focus({preventScroll: true}), 50);
   desenharAlbumNoForm();
@@ -2175,9 +2223,9 @@ $('#vista-midias').addEventListener('click', e => {
 const mdAlbumEl = $('#md-album');
 ['dragenter', 'dragover'].forEach(ev => mdAlbumEl.addEventListener(ev, e => { if (md.aberto && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); mdAlbumEl.classList.add('soltando'); } }));
 ['dragleave', 'drop'].forEach(ev => mdAlbumEl.addEventListener(ev, e => { if (ev === 'dragleave' && mdAlbumEl.contains(e.relatedTarget)) return; mdAlbumEl.classList.remove('soltando'); }));
-mdAlbumEl.addEventListener('drop', e => { e.preventDefault(); if (md.aberto && e.dataTransfer.files.length) subirArquivos(e.dataTransfer.files, md.aberto); });
+mdAlbumEl.addEventListener('drop', e => { e.preventDefault(); if (!pode('midias.editar')) return semPermissao(); if (md.aberto && e.dataTransfer.files.length) subirArquivos(e.dataTransfer.files, md.aberto); });
 $('#md-arquivos-cartao').addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
-$('#md-arquivos-cartao').addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) subirArquivos(e.dataTransfer.files, md.pastas.arquivos); });
+$('#md-arquivos-cartao').addEventListener('drop', e => { e.preventDefault(); if (!pode('midias.editar')) return semPermissao(); if (e.dataTransfer.files.length) subirArquivos(e.dataTransfer.files, md.pastas.arquivos); });
 // visualizador
 $('#md-ver').addEventListener('click', e => {
   const t = e.target;
@@ -2215,5 +2263,379 @@ $('#ag-data').addEventListener('change', desenharAlbumNoForm);
 
 /* ---------- início ---------- */
 if (sessao()) abrirApp();
+
+/* ================= EQUIPE: acessos, permissões, histórico e pedidos de senha (só o administrador) ================= */
+const PERFIS_EQ = {
+  admin: {nome: 'Administrador', perm: TODAS_PERM},
+  pastor: {nome: 'Pastor (ver tudo)', perm: ['membros.ver', 'agenda.ver', 'escala.ver', 'midias.ver', 'sensiveis.ver']},
+  secretaria: {nome: 'Secretaria', perm: ['membros.ver', 'membros.editar', 'membros.excluir', 'agenda.ver', 'agenda.editar', 'escala.ver', 'midias.ver', 'exportar.ver', 'sensiveis.ver']},
+  escala: {nome: 'Líder de escala', perm: ['membros.ver', 'agenda.ver', 'escala.ver', 'escala.editar', 'midias.ver']},
+  midia: {nome: 'Mídia', perm: ['agenda.ver', 'escala.ver', 'midias.ver', 'midias.editar', 'midias.excluir']},
+  consulta: {nome: 'Só consulta', perm: ['membros.ver', 'agenda.ver', 'escala.ver', 'midias.ver']},
+  personalizado: {nome: 'Personalizado', perm: null}
+};
+const LINHAS_EQ = [['membros', 'Membros e fichas', 'nome, nascimento, situação'], ['agenda', 'Agenda', 'compromissos do semestre'],
+  ['escala', 'Escala do mês', 'montar, gerar, publicar'], ['midias', 'Mídias', 'álbuns, fotos, artes'], ['exportar', 'Exportar planilha', 'baixar todas as fichas']];
+const NIVEIS_EQ = [['ver', 'Ver'], ['editar', 'Criar / editar'], ['excluir', 'Excluir']];
+const NOME_AREA_EQ = {membros: 'Membros', agenda: 'Agenda', escala: 'Escala', midias: 'Mídias', exportar: 'Exportar', equipe: 'Equipe', acesso: 'Entrada', seguranca: 'Segurança'};
+const CAMPOS_EQ = {nome: 'Nome', nascimento: 'Nascimento', telefone: 'Telefone', estadoCivil: 'Estado civil', igrejaAnterior: 'Igreja anterior', batizado: 'Batizado',
+  serviuMinisterio: 'Já serviu', ministerioAnterior: 'Ministério anterior', cargo: 'Cargo', cargoQual: 'Qual cargo', interesseServir: 'Quer servir', interesseQual: 'Onde quer servir',
+  situacao: 'Membro da CNC', observacoes: 'Observações', foto: 'Foto', servindoCNC: 'Já serve na CNC', servindoQual: 'Onde serve', restricoes: 'Restrições',
+  titulo: 'Título', data: 'Data', inicio: 'Início', fim: 'Término', local: 'Local', tipo: 'Tipo', ministerio: 'Ministério', descricao: 'Descrição', escala: 'Escala',
+  cancelado: 'Não haverá culto', naEscala: 'Na escala', pessoas: 'Pessoas do acesso', 'sensiveis.ver': 'Dados sensíveis', 'exportar.ver': 'Exportar planilha'};
+const rotuloCampoEq = k => CAMPOS_EQ[k] || (/^(\w+)\.(\w+)$/.test(k) ? `${NOME_AREA_EQ[k.split('.')[0]] || k.split('.')[0]} · ${({ver: 'ver', editar: 'criar/editar', excluir: 'excluir'})[k.split('.')[1]]}` : k);
+const eq = {estado: 'nada', acessos: [], pedidos: [], historico: null, aba: 'pessoas', editando: null, verSenha: new Set(), grupo: []};
+const SITE_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+const primeiroNome = n => { const p = String(n || '').trim().split(/\s+/); while (p.length > 1 && /^(pr|pra|pastor|pastora|dc|dca|di[aá]cono|di[aá]conisa|ev|bispo|bispa|ap|ap[oó]stolo|miss|mission[aá]ria?|irm[aã]o?)\.?$/i.test(p[0])) p.shift(); return p[0] || ''; };
+const capital = t => t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
+const pessoasDe = a => { try { return JSON.parse(a.pessoas || '[]'); } catch { return []; } };
+// p (opcional): uma das pessoas de um acesso compartilhado
+function linkWhatsAcesso(a, p) {
+  let tel = digitos(p ? p.tel : a.telefone); if (tel.length < 10) return '';
+  if (tel.length <= 11) tel = '55' + tel;
+  const txt = `Olá, ${primeiroNome(p ? p.nome : a.nome)}! 🙏\n${p ? `Este é o acesso *${a.nome}* (compartilhado) ao site da CNC Church:` : 'Este é o seu acesso ao site da CNC Church:'}\n\n🌐 ${SITE_URL}\n👤 Usuário: *${a.usuario}*\n🔑 Senha: *${a.senha}*\n\nGuarde esta mensagem. Se esquecer a senha, é só falar comigo.`;
+  return `https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
+}
+const quando = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const h = new Date(); const ontem = new Date(h - 864e5);
+  const hora = d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+  return d.toDateString() === h.toDateString() ? 'Hoje, ' + hora : d.toDateString() === ontem.toDateString() ? 'Ontem, ' + hora : d.toLocaleDateString('pt-BR') + ', ' + hora; };
+
+async function carregarEquipe() {
+  if (!NUVEM || !ehAdmin() || eq.estado === 'carregando') return;
+  eq.estado = 'carregando'; if (!eq.acessos.length) desenharEquipe();
+  try { const j = await chamar('equipeListar'); eq.acessos = j.acessos || []; eq.pedidos = j.pedidos || []; eq.estado = 'ok'; }
+  catch (err) { eq.estado = 'erro'; eq.erro = err.message; }
+  desenharEquipe();
+  if (eq.aba === 'historico') carregarHistorico();
+}
+function resumoPerm(a) {
+  if (a.perfil === 'admin') return '<span class="eq-selo">Tudo</span>';
+  const p = String(a.permissoes || '').split(',');
+  const sel = LINHAS_EQ.filter(([k]) => p.includes(k + '.ver') || p.includes(k + '.editar') || p.includes(k + '.excluir'))
+    .map(([k]) => `<span class="eq-selo${p.includes(k + '.editar') || p.includes(k + '.excluir') || k === 'exportar' ? '' : ' so-ver'}">${NOME_AREA_EQ[k]}${p.includes(k + '.editar') || p.includes(k + '.excluir') || k === 'exportar' ? '' : ' (só ver)'}</span>`);
+  return sel.join('') || '<span class="eq-selo so-ver">Só o Início</span>';
+}
+function desenharEquipe() {
+  const n = eq.pedidos.length;
+  $('#nv-pedidos').hidden = !n; $('#nv-pedidos').textContent = n;
+  $('#eq-qtd-pedidos').textContent = n ? '· ' + n : '';
+  if (eq.estado === 'erro') { $('#eq-resumo').textContent = 'Não consegui carregar: ' + eq.erro; $('#eq-pessoas').innerHTML = `<div class="vazio">${esc(eq.erro)}</div>`; return; }
+  if (eq.estado !== 'ok' && !eq.acessos.length) { $('#eq-pessoas').innerHTML = '<div class="vazio"><span class="girando"></span> Carregando a equipe...</div>'; return; }
+  const ativos = eq.acessos.filter(a => a.ativo !== 'Não');
+  const ult = [...eq.acessos].filter(a => a.ultimoAcesso && a.usuario !== sessao()?.usuario).sort((a, b) => b.ultimoAcesso.localeCompare(a.ultimoAcesso))[0];
+  $('#eq-resumo').innerHTML = `<b>${plural(eq.acessos.length, '1 pessoa', eq.acessos.length + ' pessoas')}</b> com acesso · <b>${plural(ativos.length, '1 ativa', ativos.length + ' ativas')}</b>`
+    + (ult ? ` · última entrada: <b>${esc(primeiroNome(ult.nome))}</b>, ${quando(ult.ultimoAcesso).toLowerCase()}` : '');
+  // pedidos de senha no topo
+  $('#eq-pedidos-topo').innerHTML = eq.pedidos.map(p => cartaoPedido(p, true)).join('');
+  $('#eq-pedidos').innerHTML = eq.pedidos.length ? eq.pedidos.map(p => cartaoPedido(p)).join('') : '<div class="vazio">Nenhum pedido de senha agora. 🙌</div>';
+  // abas
+  $$('[data-eq-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.eqAba === eq.aba));
+  $('#eq-pessoas').hidden = eq.aba !== 'pessoas'; $('#eq-historico').hidden = eq.aba !== 'historico'; $('#eq-pedidos').hidden = eq.aba !== 'pedidos';
+  const eu = sessao()?.usuario;
+  const ordem = [...eq.acessos].sort((a, b) => (b.perfil === 'admin') - (a.perfil === 'admin') || (a.ativo === 'Não') - (b.ativo === 'Não') || semAcento(a.nome).localeCompare(semAcento(b.nome)));
+  $('#eq-pessoas').innerHTML = `<div class="eq-linha eq-cab"><span></span><span>Pessoa</span><span>Perfil</span><span>Pode mexer em</span><span>Último acesso</span><span></span></div>`
+    + ordem.map(a => {
+      const comp = a.compartilhado === 'Sim', gente = pessoasDe(a);
+      const w = comp ? '' : linkWhatsAcesso(a), ver = eq.verSenha.has(a.id);
+      return `<div class="eq-linha${a.ativo === 'Não' ? ' bloqueado' : ''}">
+        <span class="eq-av${a.perfil === 'admin' ? ' adm' : ''}${comp ? ' comp' : ''}">${comp ? '👥' : esc(iniciais(a.nome))}</span>
+        <span class="eq-pessoa"><b>${esc(a.nome)}${a.usuario === eu ? ' (você)' : ''}</b>${comp ? `<small class="eq-comp-info">👥 Compartilhado: ${esc(gente.map(x => primeiroNome(x.nome)).join(', '))}</small>` : ''}<small>usuário: ${esc(a.usuario)}${ver ? ` · senha: <b class="eq-senha-ver">${esc(a.senha)}</b>` : ''}</small></span>
+        <span><span class="eq-selo${a.perfil === 'admin' ? ' adm' : ''}">${a.perfil === 'admin' ? '★ ' : ''}${esc(PERFIS_EQ[a.perfil]?.nome || 'Personalizado')}</span></span>
+        <span class="eq-selos">${resumoPerm(a)}</span>
+        <span class="eq-ult">${a.ultimoAcesso ? quando(a.ultimoAcesso) : 'Ainda não entrou'}<span class="eq-estado${a.ativo === 'Não' ? ' off' : ''}">${a.ativo === 'Não' ? 'Bloqueado' : 'Ativo'}</span></span>
+        <span class="eq-botoes">
+          <button type="button" class="eq-mini" data-eq-senha="${esc(a.id)}" title="${ver ? 'Esconder' : 'Ver'} a senha">${ver ? ICONE_EQ.olhoX : ICONE_EQ.olho}</button>
+          ${w ? `<a class="eq-mini verde" href="${w}" target="_blank" rel="noopener" title="Mandar usuário e senha no WhatsApp">${ICONE_WHATS}</a>` : ''}
+          <button type="button" class="eq-mini" data-eq-editar="${esc(a.id)}" title="Editar acesso e permissões">${ICONE_EQ.lapis}</button></span>
+      </div>`;
+    }).join('')
+    + `<p class="eq-nota">${ICONE_EQ.olho} ver a senha (só você vê) · ${ICONE_EQ.lapis} editar permissões, trocar a senha ou bloquear. <b>Bloquear</b> tira o acesso na hora, sem apagar o histórico.</p>`;
+  if (eq.aba === 'historico') desenharHistorico();
+}
+function cartaoPedido(p, topo) {
+  const a = eq.acessos.find(x => semAcento(x.usuario) === semAcento(p.usuario));
+  const ws = !a ? [] : a.compartilhado === 'Sim' ? pessoasDe(a).map(p => [p, linkWhatsAcesso(a, p)]).filter(x => x[1]) : [[null, linkWhatsAcesso(a)]].filter(x => x[1]);
+  const w = ws.length;
+  return `<div class="cartao eq-pedido${topo ? ' topo' : ''}"><span class="eq-sino">🔔</span>
+    <div><b>${esc(a ? a.nome : p.usuario)}</b> esqueceu a senha e pediu ajuda · ${quando(p.quando).toLowerCase()}
+      <small>${a ? `usuário: ${esc(a.usuario)} · senha: <b>${esc(a.senha)}</b>` : `Escreveu “${esc(p.usuario)}”, que não é um usuário cadastrado.`}${a && !w ? ' · sem WhatsApp no acesso dela' : ''}</small></div>
+    ${ws.map(([p, l]) => `<a class="pilula peq eq-whats" href="${l}" target="_blank" rel="noopener">${ICONE_WHATS}${p ? 'Mandar para ' + esc(primeiroNome(p.nome)) : 'Mandar a senha no WhatsApp'}</a>`).join('')}
+    <button type="button" class="pilula claro peq" data-eq-resolver="${esc(p.id)}">Resolvido</button></div>`;
+}
+const ICONE_EQ = {
+  olho: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  olhoX: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 004.4-1"/></svg>',
+  lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>'
+};
+$('#vista-equipe').addEventListener('click', async e => {
+  const t = e.target;
+  const aba = t.closest('[data-eq-aba]'); if (aba) { eq.aba = aba.dataset.eqAba; desenharEquipe(); if (eq.aba === 'historico') carregarHistorico(); return; }
+  const sn = t.closest('[data-eq-senha]'); if (sn) { const id = sn.dataset.eqSenha; eq.verSenha.has(id) ? eq.verSenha.delete(id) : eq.verSenha.add(id); desenharEquipe(); return; }
+  const ed = t.closest('[data-eq-editar]'); if (ed) { abrirAcesso(eq.acessos.find(a => a.id === ed.dataset.eqEditar)); return; }
+  const rs = t.closest('[data-eq-resolver]');
+  if (rs) {
+    carregando(rs, true);
+    try { await chamar('pedidoResolver', {id: rs.dataset.eqResolver}); eq.pedidos = eq.pedidos.filter(p => p.id !== rs.dataset.eqResolver); desenharEquipe(); aviso('Pedido marcado como resolvido.'); }
+    catch (err) { carregando(rs, false); aviso('Não consegui: ' + err.message, true); }
+    return;
+  }
+  const rt = t.closest('[data-eq-restaurar]');
+  if (rt) {
+    carregando(rt, true);
+    try {
+      const r = (await chamar('historicoRestaurar', {id: rt.dataset.eqRestaurar})).registro;
+      registros.push(r); atualizarTudo(); aviso('Ficha de ' + primeiroNome(r.nome) + ' restaurada!'); eq.historico = null; carregarHistorico();
+    } catch (err) { carregando(rt, false); aviso('Não consegui restaurar: ' + err.message, true); }
+  }
+});
+$('#eq-novo').addEventListener('click', () => abrirAcesso(null));
+
+/* histórico */
+async function carregarHistorico() {
+  if (eq.historico) { desenharHistorico(); return; }
+  $('#eq-h-lista').innerHTML = '<div class="vazio"><span class="girando"></span> Carregando o histórico...</div>';
+  try { eq.historico = (await chamar('historicoListar', {max: 1500})).historico || []; }
+  catch (err) { $('#eq-h-lista').innerHTML = `<div class="vazio">Não consegui carregar: ${esc(err.message)}</div>`; return; }
+  const nomes = [...new Set(eq.historico.map(h => h.nome).filter(Boolean))].sort();
+  const atual = $('#eq-h-pessoa').value;
+  $('#eq-h-pessoa').innerHTML = '<option value="">Todas as pessoas</option>' + nomes.map(n => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  desenharHistorico();
+}
+function historicoFiltrado() {
+  const p = $('#eq-h-pessoa').value, ar = $('#eq-h-area').value, b = semAcento($('#eq-h-busca').value);
+  return (eq.historico || []).filter(h => (!p || h.nome === p) && (!ar || h.area === ar) && (!b || semAcento([h.nome, h.acao, h.alvo, h.detalhe].join(' ')).includes(b)));
+}
+function detalheHist(h) {
+  const d = String(h.detalhe || '');
+  if (/^\d+$/.test(d)) return plural(+d, '1 arquivo', d + ' arquivos');
+  if (d[0] === '[') {
+    try {
+      return JSON.parse(d).map(([k, a, b]) => `${esc(rotuloCampoEq(k))}: ${a ? `<span class="eq-antes">${esc(a)}</span> → ` : ''}<span class="eq-depois">${esc(b || '(vazio)')}</span>`).join(' · ');
+    } catch {}
+  }
+  return esc(d.replace(/^Perfil: (\w+)/, (m, p) => 'Perfil: ' + (PERFIS_EQ[p]?.nome || p)));
+}
+function desenharHistorico() {
+  if (!eq.historico) return;
+  const lista = historicoFiltrado().slice(0, 400);
+  let dia = '';
+  $('#eq-h-lista').innerHTML = lista.length ? lista.map(h => {
+    const d = new Date(h.quando), chave = d.toDateString();
+    const cab = chave !== dia ? `<div class="eq-dia">${(dia = chave, quando(h.quando).split(',')[0])} · ${d.toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'long'})}</div>` : '';
+    const det = detalheHist(h);
+    return cab + `<div class="eq-ev"><span class="eq-hora">${d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}</span>
+      <span class="eq-av peq">${esc(iniciais(h.nome))}</span>
+      <div class="eq-ev-txt"><b>${esc(h.nome)}</b> ${esc(h.acao)}${h.alvo ? ` <b>${esc(h.alvo)}</b>` : ''}${det ? `<small>${det}</small>` : ''}
+        ${h.restaurar ? `<button type="button" class="eq-restaurar" data-eq-restaurar="${esc(h.id)}">Restaurar esta ficha</button>` : ''}</div>
+      <span class="eq-tag t-${esc(h.area)}">${esc(NOME_AREA_EQ[h.area] || h.area)}</span></div>`;
+  }).join('') : '<div class="vazio">Nada no histórico com esses filtros.</div>';
+}
+['#eq-h-pessoa', '#eq-h-area'].forEach(s => $(s).addEventListener('change', desenharHistorico));
+$('#eq-h-busca').addEventListener('input', desenharHistorico);
+$('#eq-h-baixar').addEventListener('click', () => {
+  const l = historicoFiltrado(); if (!l.length) { aviso('Nada para baixar.', true); return; }
+  const cel = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const txt = d => d.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const csv = '\ufeff' + [['Quando', 'Pessoa', 'O que fez', 'Em quê', 'Detalhes', 'Parte do site'], ...l.map(h => [new Date(h.quando).toLocaleString('pt-BR'), h.nome, h.acao, h.alvo, txt(detalheHist(h)), NOME_AREA_EQ[h.area] || h.area])]
+    .map(r => r.map(cel).join(';')).join('\r\n');
+  baixar(new Blob([csv], {type: 'text/csv;charset=utf-8'}), `historico-cnc-${new Date().toISOString().slice(0, 10)}.csv`);
+});
+
+/* criar / editar acesso */
+const eqForm = $('#eq-form');
+function marcarPerfil(chave) {
+  eqForm.dataset.perfil = chave;
+  $('#eq-perfis').innerHTML = Object.entries(PERFIS_EQ).map(([k, p]) => `<button type="button" class="${k === chave ? 'ativo' : ''}" data-eq-perfil="${k}">${p.nome}</button>`).join('');
+  const adm = chave === 'admin', eu = eq.editando && eq.editando.usuario === sessao()?.usuario;
+  $$('#eq-form [data-perm]').forEach(c => { c.disabled = adm; });
+  $$('#eq-perfis button').forEach(b => { b.disabled = eu && b.dataset.eqPerfil !== 'admin'; });
+}
+function permsDoForm() { return $$('#eq-form [data-perm]').filter(c => c.checked).map(c => c.dataset.perm); }
+function aplicarPerfil(chave) {
+  const p = PERFIS_EQ[chave].perm;
+  if (p) $$('#eq-form [data-perm]').forEach(c => { c.checked = p.includes(c.dataset.perm); });
+  marcarPerfil(chave);
+}
+function perfilQueBate() {
+  const atual = permsDoForm().sort().join(',');
+  return Object.entries(PERFIS_EQ).find(([k, p]) => k !== 'admin' && p.perm && [...p.perm].sort().join(',') === atual)?.[0] || 'personalizado';
+}
+function desenharTabelaPerm() {
+  $('#eq-tabela').innerHTML = `<div class="eq-tl eq-tcab"><span>Parte do site</span>${NIVEIS_EQ.map(([, n]) => `<span>${n}</span>`).join('')}</div>`
+    + LINHAS_EQ.map(([k, nome, sub]) => `<div class="eq-tl"><span><b>${nome}</b><small>${sub}</small></span>${NIVEIS_EQ.map(([nv]) => AREAS_PERM[k].includes(nv)
+      ? `<label class="eq-chk"><input type="checkbox" data-perm="${k}.${nv}" aria-label="${nome}: ${nv}"><i></i></label>` : '<span class="eq-traco">—</span>').join('')}</div>`).join('')
+    + `<div class="eq-tl"><span><b>Início</b><small>painel e aniversariantes</small></span><span class="eq-sempre">todos veem</span></div>`;
+}
+desenharTabelaPerm();
+$('#eq-tabela').addEventListener('change', e => {
+  const c = e.target.closest('[data-perm]'); if (!c) return;
+  const [ar, nv] = c.dataset.perm.split('.');
+  if (c.checked && nv !== 'ver') { const v = $(`#eq-form [data-perm="${ar}.ver"]`); if (v) v.checked = true; }
+  if (!c.checked && nv === 'ver') $$(`#eq-form [data-perm^="${ar}."]`).forEach(x => { x.checked = false; });
+  marcarPerfil(perfilQueBate());
+});
+$('#eq-form [data-perm="sensiveis.ver"]').addEventListener('change', () => marcarPerfil(perfilQueBate()));
+$('#eq-perfis').addEventListener('click', e => { const b = e.target.closest('[data-eq-perfil]'); if (b && !b.disabled) aplicarPerfil(b.dataset.eqPerfil); });
+function abrirAcesso(a) {
+  eq.editando = a || null;
+  eqForm.reset();
+  eq.grupo = a ? pessoasDe(a) : [];
+  $('#eq-compartilhado').checked = a?.compartilhado === 'Sim';
+  $('#eq-form-tit').textContent = a ? 'Editar acesso' : 'Novo acesso';
+  $('#eq-pessoa').value = ''; $('#eq-sugestoes').hidden = true;
+  eqForm.dataset.membro = a?.membroId || '';
+  const m = a && registros.find(r => r.id === a.membroId);
+  $('#eq-pessoa-info').textContent = m ? 'Ligado à ficha de ' + m.nome : '';
+  $('#eq-nome').value = a?.nome || ''; $('#eq-usuario').value = a?.usuario || ''; $('#eq-senha').value = a?.senha || '';
+  $('#eq-tel').value = a ? mascaraTel(a.telefone) : ''; $('#eq-ativo').checked = !a || a.ativo !== 'Não';
+  const eu = a && a.usuario === sessao()?.usuario;
+  $('#eq-ativo').disabled = !!eu;
+  const p = a ? String(a.permissoes || '').split(',') : PERFIS_EQ.consulta.perm;
+  $$('#eq-form [data-perm]').forEach(c => { c.checked = p.includes(c.dataset.perm); });
+  marcarPerfil(a ? (PERFIS_EQ[a.perfil] ? a.perfil : 'personalizado') : 'consulta');
+  $('#eq-apagar').hidden = !a || eu; $('#eq-confirmar').hidden = true;
+  modoCompartilhado();
+  $('#eq-veu').classList.add('ver');
+  setTimeout(() => (a ? $('#eq-nome') : $('#eq-pessoa')).focus({preventScroll: true}), 60);
+}
+const fecharAcesso = () => $('#eq-veu').classList.remove('ver');
+$$('[data-eq-fechar]').forEach(b => b.addEventListener('click', fecharAcesso));
+$('#eq-veu').addEventListener('click', e => { if (e.target.id === 'eq-veu') fecharAcesso(); });
+// usuário e senha automáticos: nome.sobrenome e Primeironome + 3 últimos números do telefone
+function usuarioSugerido(nome) {
+  const p = semAcento(nome).replace(/[^a-z\s]/g, '').split(/\s+/).filter(x => x && !['de', 'da', 'do', 'das', 'dos', 'e'].includes(x));
+  let base = p.length > 1 ? p[0] + '.' + p[p.length - 1] : (p[0] || 'usuario'), u = base, i = 2;
+  while (eq.acessos.some(a => a.usuario === u && a.id !== eq.editando?.id)) u = base + (i++);
+  return u;
+}
+function senhaSugerida(nome, tel) {
+  const d = digitos(tel);
+  return capital(semAcento(primeiroNome(nome)).replace(/[^a-z]/g, '')) + (d.length >= 3 ? d.slice(-3) : String(Math.floor(100 + Math.random() * 900)));
+}
+function atualizarWhatsEq() {
+  const a = {nome: $('#eq-nome').value.trim(), usuario: $('#eq-usuario').value.trim().toLowerCase(), senha: $('#eq-senha').value.trim(), telefone: $('#eq-tel').value};
+  const comp = $('#eq-compartilhado').checked;
+  const ls = !a.usuario || !a.senha ? [] : comp ? eq.grupo.map(p => [p, linkWhatsAcesso(a, p)]).filter(x => x[1]) : [[null, linkWhatsAcesso(a)]].filter(x => x[1]);
+  $('#eq-envios').innerHTML = ls.map(([p, l]) => `<a class="pilula eq-whats" href="${l}" target="_blank" rel="noopener">${ICONE_WHATS}${p ? 'Enviar para ' + esc(primeiroNome(p.nome)) : 'Enviar usuário e senha no WhatsApp'}</a>`).join('');
+}
+// acesso compartilhado: escolhe várias pessoas da lista; o nome vira o nome do grupo (ex.: Pastores)
+function modoCompartilhado() {
+  const comp = $('#eq-compartilhado').checked;
+  eqForm.classList.toggle('compartilhado', comp);
+  $('#eq-pessoa-rot').textContent = comp ? 'Pessoas que vão usar este acesso' : 'Pessoa (da lista de membros)';
+  $('#eq-nome-rot').textContent = comp ? 'Nome do acesso (ex.: Pastores)' : 'Nome';
+  $('#eq-tel-campo').hidden = comp;
+  $('#eq-grupo').hidden = !comp;
+  $('#eq-grupo').innerHTML = eq.grupo.length ? eq.grupo.map((p, i) => `<span class="eq-gente">${esc(p.nome)}<small>${p.tel ? mascaraTel(p.tel) : 'sem telefone'}</small><button type="button" data-eq-tirar="${i}" aria-label="Tirar ${esc(p.nome)}">&times;</button></span>`).join('')
+    : '<span class="eq-dica">Busque e escolha pelo menos 2 pessoas acima.</span>';
+  atualizarWhatsEq();
+}
+$('#eq-compartilhado').addEventListener('change', () => {
+  if ($('#eq-compartilhado').checked && !eq.editando) {
+    const m = registros.find(r => r.id === eqForm.dataset.membro);
+    eq.grupo = m ? [{id: m.id, nome: m.nome, tel: digitos(m.telefone)}] : [];
+    eqForm.dataset.membro = '';
+    $('#eq-nome').value = ''; $('#eq-usuario').value = ''; $('#eq-senha').value = ''; $('#eq-pessoa-info').textContent = '';
+    if (eqForm.dataset.perfil === 'consulta') aplicarPerfil('pastor');
+  }
+  modoCompartilhado();
+});
+$('#eq-grupo').addEventListener('click', e => { const b = e.target.closest('[data-eq-tirar]'); if (b) { eq.grupo.splice(+b.dataset.eqTirar, 1); modoCompartilhado(); } });
+['#eq-nome', '#eq-usuario', '#eq-senha', '#eq-tel'].forEach(s => $(s).addEventListener('input', atualizarWhatsEq));
+$('#eq-tel').addEventListener('input', e => { e.target.value = mascaraTel(e.target.value); });
+$('#eq-pessoa').addEventListener('input', () => {
+  const b = semAcento($('#eq-pessoa').value);
+  const l = b.length < 2 ? [] : registros.filter(r => semAcento(r.nome).includes(b)).sort((x, y) => semAcento(x.nome).localeCompare(semAcento(y.nome))).slice(0, 6);
+  $('#eq-sugestoes').hidden = !b;
+  $('#eq-sugestoes').innerHTML = l.length ? l.map(r => `<button type="button" data-eq-membro="${esc(r.id)}"><b>${esc(r.nome)}</b><small>${esc([r.situacao === 'Sim' ? 'Membro' : '', mascaraTel(r.telefone)].filter(Boolean).join(' · ') || 'sem telefone na ficha')}</small></button>`).join('')
+    : `<div class="eq-sem">${b.length < 2 ? 'Digite pelo menos 2 letras' : 'Ninguém com esse nome. Você pode preencher o nome à mão abaixo.'}</div>`;
+});
+$('#eq-sugestoes').addEventListener('click', e => {
+  const b = e.target.closest('[data-eq-membro]'); if (!b) return;
+  const r = registros.find(x => x.id === b.dataset.eqMembro); if (!r) return;
+  if ($('#eq-compartilhado').checked) {
+    if (!eq.grupo.some(p => p.id === r.id)) eq.grupo.push({id: r.id, nome: r.nome, tel: digitos(r.telefone)});
+    $('#eq-pessoa').value = ''; $('#eq-sugestoes').hidden = true; modoCompartilhado(); $('#eq-pessoa').focus(); return;
+  }
+  eqForm.dataset.membro = r.id;
+  $('#eq-nome').value = r.nome; $('#eq-tel').value = mascaraTel(r.telefone);
+  if (!eq.editando || !$('#eq-usuario').value) $('#eq-usuario').value = usuarioSugerido(r.nome);
+  if (!eq.editando || !$('#eq-senha').value) $('#eq-senha').value = senhaSugerida(r.nome, r.telefone);
+  $('#eq-pessoa').value = ''; $('#eq-sugestoes').hidden = true;
+  $('#eq-pessoa-info').textContent = 'Ligado à ficha de ' + r.nome + (digitos(r.telefone).length >= 3 ? '' : ' (sem telefone na ficha: a senha ganhou 3 números aleatórios)');
+  atualizarWhatsEq();
+});
+$('#eq-nome').addEventListener('change', () => {
+  if (eq.editando) return;
+  if ($('#eq-compartilhado').checked) {
+    if (!$('#eq-usuario').value) $('#eq-usuario').value = usuarioSugerido(semAcento($('#eq-nome').value).replace(/[^a-z]/g, ''));
+    if (!$('#eq-senha').value) $('#eq-senha').value = senhaSugerida($('#eq-nome').value, '');
+    atualizarWhatsEq(); return;
+  }
+  if (!$('#eq-usuario').value) $('#eq-usuario').value = usuarioSugerido($('#eq-nome').value);
+  if (!$('#eq-senha').value) $('#eq-senha').value = senhaSugerida($('#eq-nome').value, $('#eq-tel').value);
+  atualizarWhatsEq();
+});
+$('#eq-copiar').addEventListener('click', async () => {
+  const t = `Usuário: ${$('#eq-usuario').value.trim().toLowerCase()}\nSenha: ${$('#eq-senha').value.trim()}`;
+  try { await navigator.clipboard.writeText(t); aviso('Usuário e senha copiados!'); } catch { aviso('Não consegui copiar. Selecione e copie à mão.', true); }
+});
+eqForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const acesso = {id: eq.editando?.id, nome: $('#eq-nome').value.trim(), usuario: $('#eq-usuario').value.trim().toLowerCase(), senha: $('#eq-senha').value.trim(),
+    telefone: digitos($('#eq-tel').value), ativo: $('#eq-ativo').checked ? 'Sim' : 'Não', perfil: eqForm.dataset.perfil, permissoes: permsDoForm(), membroId: eqForm.dataset.membro || '',
+    compartilhado: $('#eq-compartilhado').checked ? 'Sim' : '', pessoas: $('#eq-compartilhado').checked ? eq.grupo : []};
+  if (acesso.compartilhado && eq.grupo.length < 2) { aviso('No acesso compartilhado, escolha pelo menos 2 pessoas.', true); $('#eq-pessoa').focus(); return; }
+  if (!acesso.nome) { aviso(acesso.compartilhado ? 'Dê um nome ao acesso (ex.: Pastores).' : 'Escolha a pessoa ou escreva o nome.', true); $('#eq-pessoa').focus(); return; }
+  if (!acesso.usuario) { aviso('Preencha o usuário.', true); $('#eq-usuario').focus(); return; }
+  if (!acesso.senha) { aviso('Preencha a senha.', true); $('#eq-senha').focus(); return; }
+  const btn = $('#eq-salvar'); carregando(btn, true);
+  try {
+    const salvo = (await chamar('equipeSalvar', {acesso})).acesso;
+    const i = eq.acessos.findIndex(a => a.id === salvo.id); i >= 0 ? eq.acessos[i] = salvo : eq.acessos.push(salvo);
+    if (salvo.usuario === sessao()?.usuario || eq.editando?.usuario === sessao()?.usuario) { const s = sessao(); s.usuario = salvo.usuario; s.senha = salvo.senha; s.nome = salvo.nome; sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); }
+    fecharAcesso(); eq.historico = null; desenharEquipe();
+    aviso(eq.editando ? 'Acesso atualizado!' : `Acesso ${salvo.compartilhado === 'Sim' ? '"' + salvo.nome + '"' : 'de ' + primeiroNome(salvo.nome)} criado! Para mandar a senha no WhatsApp, abra o acesso (✎).`);
+  } catch (err) { aviso('Não foi possível salvar: ' + err.message, true); }
+  finally { carregando(btn, false); }
+});
+$('#eq-apagar').addEventListener('click', () => { $('#eq-confirmar').hidden = false; });
+$('#eq-apagar-nao').addEventListener('click', () => { $('#eq-confirmar').hidden = true; });
+$('#eq-apagar-sim').addEventListener('click', async () => {
+  const btn = $('#eq-apagar-sim'); carregando(btn, true);
+  try { await chamar('equipeExcluir', {id: eq.editando.id}); eq.acessos = eq.acessos.filter(a => a.id !== eq.editando.id); fecharAcesso(); eq.historico = null; desenharEquipe(); aviso('Acesso apagado.'); }
+  catch (err) { aviso('Não foi possível apagar: ' + err.message, true); }
+  finally { carregando(btn, false); }
+});
+
+/* ---------- "Esqueci minha senha" na tela de entrar ---------- */
+$('#btn-esqueci').addEventListener('click', async () => {
+  $('#senha-quem').value = $('#login-usuario').value.trim();
+  $('#senha-ok').hidden = true; $('#senha-avisar').hidden = false; $('#senha-whats').hidden = true;
+  $('#senha-veu').classList.add('ver');
+  if (!NUVEM) return;
+  try {
+    const r = await fetch(ENDERECO_PLANILHA, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: 'senhaContato'})}).then(x => x.json());
+    let tel = String(r.telefone || ''); if (!tel) return;
+    if (tel.length <= 11) tel = '55' + tel;
+    $('#senha-whats').href = `https://wa.me/${tel}?text=` + encodeURIComponent(`Olá! Esqueci minha senha do site da CNC Church.${$('#senha-quem').value.trim() ? ' Meu usuário: ' + $('#senha-quem').value.trim() : ''}`);
+    $('#senha-whats').innerHTML = ICONE_WHATS + 'Chamar no WhatsApp'; $('#senha-whats').hidden = false;
+  } catch {}
+});
+$('#senha-voltar').addEventListener('click', () => $('#senha-veu').classList.remove('ver'));
+$('#senha-veu').addEventListener('click', e => { if (e.target.id === 'senha-veu') $('#senha-veu').classList.remove('ver'); });
+$('#senha-avisar').addEventListener('click', async () => {
+  const quem = $('#senha-quem').value.trim();
+  if (!quem) { aviso('Escreva seu usuário ou seu nome.', true); $('#senha-quem').focus(); return; }
+  const btn = $('#senha-avisar'); carregando(btn, true);
+  try {
+    if (NUVEM) {
+      const r = await fetch(ENDERECO_PLANILHA, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: 'senhaPedido', usuario: quem})}).then(x => x.json());
+      if (!r.ok) throw new Error(r.erro || 'erro');
+    }
+    btn.hidden = true; $('#senha-ok').hidden = false;
+  } catch (err) { aviso('Não consegui avisar: ' + err.message, true); }
+  finally { carregando(btn, false); }
+});
 })();
 

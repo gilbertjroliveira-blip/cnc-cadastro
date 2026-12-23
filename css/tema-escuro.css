@@ -259,6 +259,57 @@ html[data-tema=escuro] .ag-album svg{color:#9DB2E0}
 html[data-tema=escuro] .area-ativa{background:#1B1C1F;color:#9DB2E0}
 html[data-tema=escuro] .area-ativa b{color:#ECEEF2}
 html[data-tema=escuro] #area-limpar{background:#141517;color:#9DB2E0}
+html[data-tema=escuro] #ag-form.so-ler > .fc-campo :is(input,html[data-tema=escuro] select,html[data-tema=escuro] textarea),html[data-tema=escuro] #ag-form.so-ler > .fc-duas :is(input,html[data-tema=escuro] select){background:#18181B}
+html[data-tema=escuro] .so-ler-aviso{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] #form-ficha.so-ler :is(input,html[data-tema=escuro] select,html[data-tema=escuro] textarea):disabled{color:#ECEEF2;-webkit-text-fill-color:#ECEEF2;background:#18181B}
+html[data-tema=escuro] .nv-alerta{color:#FFCA70}
+html[data-tema=escuro] .link-senha{color:#9DB2E0}
+html[data-tema=escuro] .senha-icone{background:#403521}
+html[data-tema=escuro] .senha-caixa p b{color:#ECEEF2}
+html[data-tema=escuro] .senha-ok{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .eq-abas b{color:#FFC870}
+html[data-tema=escuro] .eq-pedido{background:#1D1D21;border:1px solid #4C4127}
+html[data-tema=escuro] .eq-pedido>div{color:#FFC770}
+html[data-tema=escuro] .eq-pedido small{color:#DEC492}
+html[data-tema=escuro] .eq-linha{border:1px solid #1F2024}
+html[data-tema=escuro] .eq-senha-ver{color:#9DB2E0}
+html[data-tema=escuro] .eq-selo{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .eq-selo.adm{background:#403521;color:#FFC670}
+html[data-tema=escuro] .eq-selo.so-ver{background:#191A1D}
+html[data-tema=escuro] .eq-estado{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .eq-estado.off{background:#1B1B1F}
+html[data-tema=escuro] .eq-mini{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .eq-mini.verde{background:#212226;color:#88E7C0}
+html[data-tema=escuro] .eq-nota{background:#1D1D21;color:#FFC770}
+html[data-tema=escuro] .eq-filtros select{border:2px solid #202125;background:#191A1D;color:#ECEEF2}
+html[data-tema=escuro] .eq-dia{color:#9DB2E0}
+html[data-tema=escuro] .eq-ev{border:1px solid #1F2024}
+html[data-tema=escuro] .eq-antes{background:#1C1D20;color:#E78888}
+html[data-tema=escuro] .eq-depois{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .eq-restaurar{color:#9DB2E0}
+html[data-tema=escuro] .eq-tag{background:#1B1B1F}
+html[data-tema=escuro] .eq-tag.t-membros{background:#1B1C1F;color:#9DB2E0}
+html[data-tema=escuro] .eq-tag.t-escala{background:#403521;color:#FFC670}
+html[data-tema=escuro] .eq-tag.t-agenda{background:#1E1F22;color:#A693DC}
+html[data-tema=escuro] .eq-tag.t-midias{background:#1F2024;color:#73CCFC}
+html[data-tema=escuro] .eq-tag.t-seguranca{background:#1C1D20;color:#E78888}
+html[data-tema=escuro] .eq-tag.t-equipe{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .eq-auto{color:#4CD394}
+html[data-tema=escuro] .eq-dica b{color:#ECEEF2}
+html[data-tema=escuro] .eq-sugestoes{border:1px solid #202125;background:#141517}
+html[data-tema=escuro] .eq-sugestoes button{color:#ECEEF2;border-top:1px solid #1B1C1F}
+html[data-tema=escuro] .eq-sugestoes button:hover{background:#191A1D}
+html[data-tema=escuro] .eq-chave{background:#18181B}
+html[data-tema=escuro] .eq-perfis button{border:2px solid #232429;background:#141517}
+html[data-tema=escuro] .eq-tl{background:#18181B}
+html[data-tema=escuro] .eq-chk i{border:2px solid #2D2F34;background:#141517}
+html[data-tema=escuro] .eq-chk input:checked+i::after{border:3px solid #141517}
+html[data-tema=escuro] .eq-chk input:focus-visible+i{outline:3px solid #293650}
+html[data-tema=escuro] .eq-comp-info{color:#86EAC1!important}
+html[data-tema=escuro] .eq-gente{background:#212226;color:#86EAC1}
+html[data-tema=escuro] .eq-gente small{color:#9DD3B9}
+html[data-tema=escuro] .eq-gente button{color:#86EAC1}
+html[data-tema=escuro] .eq-comp{background:#1C1D20}
 
 /* =================== AJUSTES =================== */
 html[data-tema=escuro]{color-scheme:dark;--fundo:#0C0D10;--texto:#ECEEF2;--suave:#A3A8B3;--linha:#2C2F36;
@@ -311,3 +362,10 @@ html[data-tema=escuro] .md-arq-im{background:#E8EEF9}
 }
 html[data-tema=escuro] .veu{background:rgba(0,0,0,.62)}
 html[data-tema=escuro] .logo-celular,html[data-tema=escuro] .fc-logo{filter:brightness(0) invert(1)}
+html[data-tema=escuro] .eq-nota,html[data-tema=escuro] .eq-pedido{background:#2A2414;border-color:#4A3D1C;color:#F2D48A}
+html[data-tema=escuro] .eq-pedido>div{color:#F2D48A}
+html[data-tema=escuro] .eq-pedido small{color:#CDB57A}
+html[data-tema=escuro] .eq-sugestoes{background:#16171B;border-color:#2C2F36}
+html[data-tema=escuro] .eq-sugestoes button{color:#ECEEF2;border-color:#24262C}
+html[data-tema=escuro] .eq-perfis button.ativo{background:#2B6FE0;border-color:#2B6FE0}
+html[data-tema=escuro] .senha-icone{background:#2A2414}

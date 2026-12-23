@@ -2,7 +2,7 @@
 
 Página para cadastrar e consultar os membros da CNC Church, pelo computador ou pelo celular.
 
-- Acesso com usuário e senha (usuário `CNC`, senha `Jesus`)
+- Acesso com usuário e senha **de cada pessoa da equipe** (aba **Equipe**, só o administrador vê). O primeiro administrador entra com o usuário `gilberto` e a senha que ele combinou (a senha não fica escrita em lugar nenhum do GitHub)
 - Ficha de novos membros
 - Busca por nome completo ou telefone
 - Lista de todos os cadastrados, com filtros (membros, não membros, batizados, querem servir)
@@ -80,11 +80,17 @@ Para puxar o código novo na hora (sem esperar 10 minutos): no site, botão **At
 
 O script confere usuário e senha a cada pedido: quem tiver só o endereço do script não consegue ler as fichas.
 
-## Trocar a senha
+## Equipe: acessos, permissões e histórico
 
-Troque nos dois lugares e faça uma nova implantação do script (**Implantar > Gerenciar implantações > Editar > Nova versão**):
-- `js/app.js`: `const SENHA = 'Jesus';`
-- `backend/planilha-google.gs`: `const SENHA = 'Jesus';`
+- Quem entra com perfil **Administrador** vê a aba **Equipe** (ícone de escudo).
+- **Novo acesso**: escolha a pessoa na lista de membros; o site preenche o usuário (`nome.sobrenome`) e a **senha fixa** (primeiro nome + 3 últimos números do telefone). Dá para mudar antes de salvar. A pessoa não consegue trocar a senha.
+- **Acesso compartilhado**: marque a opção e escolha 2 ou mais pessoas (ex.: os pastores). Todas usam o mesmo usuário e senha e veem a mesma coisa. No histórico, o que fizerem aparece com o nome do acesso (ex.: "Pastores").
+- **Perfis prontos**: Administrador, Pastor (ver tudo, sem editar nada), Secretaria, Líder de escala, Mídia, Só consulta, ou Personalizado (marque Ver / Criar e editar / Excluir em cada parte do site). "Dados sensíveis" = telefone e observações da ficha.
+- **Histórico**: tudo o que cada pessoa fez, com o antes e o depois. Ficha excluída pode ser **restaurada** pelo histórico.
+- **Esqueci minha senha** (na tela de entrar): avisa o administrador (aparece um 🔔 na aba Equipe) e mostra o WhatsApp do administrador, se ele tiver colocado o telefone no próprio acesso.
+- Errou a senha 3 vezes: aquele usuário fica bloqueado por 15 minutos. Maiúsculas e minúsculas tanto faz.
+- Tudo fica na planilha, nas abas **Acessos** (usuários e senhas: só o dono da planilha vê), **Historico** e **PedidosSenha**. Quem barra o que cada um pode fazer é o script da planilha, não só a tela.
+- A senha do primeiro administrador não fica escrita no código (só a "impressão digital" dela). Depois da primeira entrada, ela fica na aba Acessos e pode ser trocada na aba Equipe.
 
 ## Testar no computador
 
