@@ -138,7 +138,7 @@ async function abrirApp(btn) {
     $('#modo').innerHTML = '<i></i>Atualize o script da planilha (veja o README): ainda não guarda ' +
       [planilhaSemFoto && 'as fotos', planilhaSemServindo && 'a resposta "Já está servindo na CNC?"'].filter(Boolean).join(' nem ');
   }
-  atualizarTudo();
+  atualizarTudo(); mostrarAvisos();
   if (pode('midias.ver')) setTimeout(() => carregarMidias(), 1500);
   if (ehAdmin()) { setTimeout(() => verificarScript(), 2500); setTimeout(() => carregarEquipe(), 1200); }
   const v = btn ? {} : lerVista();
@@ -325,13 +325,13 @@ function desenharAniversariantes() {
     const quando = dias === 0 ? 'Hoje' : dias === 1 ? 'Amanhã'
       : diaSemana(dia) + ', ' + dia.toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'});
     const anos = dia.getFullYear() - +r.nascimento.slice(0, 4);
-    const tel = digitos(r.telefone);
+    const tel = digitos(r.telefone); if (dias <= 2) fotoBoa(r);
     return `<div class="niver-item ${dias === 0 ? 'hoje' : ''}">
       <button class="niver-pessoa" data-abrir="${esc(r.id)}">
         <span class="avatar">${avatarHtml(r)}</span>
         <span class="info"><span class="nome">${esc(r.nome)}</span><span class="quando">${quando}${anos > 0 && anos < 130 ? ` · faz ${anos} anos` : ''}</span></span>
       </button>
-      ${tel.length >= 10 ? `<a class="whats" href="https://wa.me/55${tel}?text=${encodeURIComponent(mensagemParabens(r))}" target="_blank" rel="noopener" title="Dar os parabéns pelo WhatsApp" aria-label="Dar os parabéns para ${esc(r.nome)} pelo WhatsApp">${ICONE_WHATS}</a>` : ''}
+      ${tel.length >= 10 || fotoValida(r.foto) ? `<button type="button" class="whats" data-enviar-foto="${esc(r.id)}" title="Mandar parabéns com foto pelo WhatsApp" aria-label="Mandar parabéns com foto para ${esc(r.nome)} pelo WhatsApp">${ICONE_WHATS}</button>` : ''}
     </div>`;
   }).join('') : '<div class="vazio">Nenhum aniversário nos próximos 7 dias</div>';
 }
@@ -445,7 +445,8 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- aniversários: avisa no dia e 2 dias antes ---------- */
-const avisosFechados = new Set(); // vale até a página ser aberta de novo
+const diaHoje = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no horário daqui
+const avisosFechados = new Set((() => { try { const f = JSON.parse(localStorage.getItem('cnc-niver-fechados')); return f && f.dia === diaHoje() ? f.ids : []; } catch { return []; } })()); // vale até o fim do dia
 function diasParaAniversario(iso, hoje = new Date()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
   if (!m) return null;
@@ -466,25 +467,49 @@ function desenharAvisos() {
   $('#avisos').innerHTML = lista.map(({r, dias}) => {
     const nome = `<b>${esc(r.nome)}</b>`;
     const tel = digitos(r.telefone);
-    const msg = mensagemParabens(r);
     const foto = fotoValida(r.foto);
+    fotoBoa(r); // já vai buscando a foto em alta qualidade
     return `<div class="aviso-niver ${dias ? '' : 'hoje'}">
       ${foto ? `<img class="foto-niver" src="${r.foto}" alt="">` : `<span class="icone">${ICONE_BOLO}</span>`}
       <div class="txt"><small>${dias ? 'Daqui a 2 dias' : 'Aniversário hoje'}</small>
         <p>${dias ? `Daqui a 2 dias vai ser o aniversário de ${nome}. Se adiante, dê os parabéns!` : `Dê parabéns para ${nome} pelo seu dia de aniversário!`}</p>
-        <div class="acoes-niver">
-          ${tel.length >= 10 ? `<a href="https://wa.me/55${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ''}
-          ${foto ? `<button type="button" class="enviar-foto" data-enviar-foto="${esc(r.id)}">Enviar foto e mensagem</button>` : ''}
-        </div></div>
+        ${tel.length >= 10 || foto ? `<div class="acoes-niver"><button type="button" class="enviar-foto" data-enviar-foto="${esc(r.id)}">${ICONE_WHATS}Mandar parabéns${foto ? ' com foto' : ''}</button></div>` : ''}
+        </div>
       <button type="button" data-fechar-aviso="${esc(r.id)}" aria-label="Fechar aviso de ${esc(r.nome)}">&times;</button></div>`;
   }).join('');
 }
+document.addEventListener('click', e => {
+  const env = e.target.closest('[data-enviar-foto]'); if (!env) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = registros.find(x => x.id === env.dataset.enviarFoto); if (!r) return;
+  if (env.closest('#avisos')) fecharAviso(r.id); // já deu os parabéns: o bilhete não volta hoje
+  enviarParabens(r);
+}, true);
 $('#avisos').addEventListener('click', e => {
-  const env = e.target.closest('[data-enviar-foto]');
-  if (env) { const r = registros.find(x => x.id === env.dataset.enviarFoto); if (r) enviarParabens(r); return; }
   const b = e.target.closest('[data-fechar-aviso]'); if (!b) return;
-  avisosFechados.add(b.dataset.fecharAviso); desenharAvisos();
+  fecharAviso(b.dataset.fecharAviso);
 });
+$('#avisos').addEventListener('pointerenter', () => clearTimeout(avisoTimer));
+$('#avisos').addEventListener('pointerleave', () => { if (!$('#avisos').classList.contains('escondido')) agendarSumir(); });
+/* o bilhete fica um tempo na tela, some sozinho e volta depois de alguns minutos (ou quando a pessoa volta para o site).
+   Fechou no X ou mandou os parabéns: não volta mais hoje. */
+const AVISO_FICA = 45e3, AVISO_VOLTA = 4 * 60e3;
+let avisoTimer = null, avisoVolta = null;
+function fecharAviso(id) {
+  avisosFechados.add(id);
+  try { localStorage.setItem('cnc-niver-fechados', JSON.stringify({dia: diaHoje(), ids: [...avisosFechados]})); } catch {}
+  desenharAvisos();
+}
+function agendarSumir() {
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => { $('#avisos').classList.add('escondido'); clearTimeout(avisoVolta); avisoVolta = setTimeout(mostrarAvisos, AVISO_VOLTA); }, AVISO_FICA);
+}
+function mostrarAvisos() {
+  if ($('#tela-app').style.display !== 'block') return;
+  $('#avisos').classList.remove('escondido');
+  if ($('#avisos').children.length) agendarSumir();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#avisos').classList.contains('escondido')) mostrarAvisos(); });
 function mensagemParabens(r) {
   return `Olá, ${(r.nome || '').trim().split(/\s+/)[0]}! A família CNC Church deseja a você um feliz aniversário! Que Deus abençoe muito a sua vida.`;
 }
@@ -504,25 +529,50 @@ function paraPng(arquivo) {
     img.onerror = erro; img.src = URL.createObjectURL(arquivo);
   });
 }
-/* Parabéns com foto: no celular abre o "Compartilhar" (escolha o WhatsApp e a pessoa) com a foto e a mensagem.
-   No computador: copia a foto e abre a conversa da pessoa com a mensagem pronta; é só colar (Ctrl+V) a foto. */
+/* Parabéns com foto: vai como uma foto com legenda (a mensagem pronta), na qualidade em que a foto de perfil foi colocada.
+   No celular abre o "Compartilhar": escolha o WhatsApp e a pessoa. No computador: copia a foto e abre a conversa
+   com a mensagem pronta; é só colar (Ctrl+V) a foto. */
+const fotoCache = new Map(); // id da ficha -> Promise<File|null> (foto original guardada no Drive)
+function fotoBoa(r) {
+  if (!NUVEM || !r.fotoOriginal || !pode('membros.ver')) return Promise.resolve(null);
+  const chave = r.id + '|' + r.fotoOriginal;
+  if (!fotoCache.has(chave)) fotoCache.set(chave, chamar('fotoMembroBaixar', {id: r.id})
+    .then(x => arquivoDeBase64(x.dados, 'parabens-' + (semAcento(r.nome).split(' ')[0] || 'membro') + '.' + ((x.nome || '').split('.').pop() || 'jpg').toLowerCase(), x.tipo))
+    .catch(() => { fotoCache.delete(chave); return null; }));
+  return fotoCache.get(chave);
+}
 async function enviarParabens(r) {
-  const msg = mensagemParabens(r);
-  const arq = dataUrlParaArquivo(r.foto, 'parabens-' + (semAcento(r.nome).split(' ')[0] || 'membro') + '.jpg');
-  const tel = digitos(r.telefone);
+  const msg = mensagemParabens(r), tel = digitos(r.telefone);
   const celular = matchMedia('(pointer: coarse)').matches;
-  if (celular && navigator.canShare && navigator.canShare({files: [arq]})) {
-    try { await navigator.share({files: [arq], text: msg}); }
-    catch (err) { if (err.name !== 'AbortError') aviso('Não consegui compartilhar: ' + err.message, true); }
-    return;
+  const pequena = fotoValida(r.foto) ? dataUrlParaArquivo(r.foto, 'parabens-' + (semAcento(r.nome).split(' ')[0] || 'membro') + '.jpg') : null;
+  const busca = fotoBoa(r);
+  // se a foto boa já chegou, usa na hora (o celular só deixa abrir o Compartilhar logo depois do toque)
+  let boa = await Promise.race([busca, new Promise(z => setTimeout(() => z(undefined), 30))]);
+  const compartilhar = async arq => {
+    try { await navigator.share({files: [arq], text: msg}); return true; }
+    catch (err) { if (err.name === 'AbortError') return true; aviso('Não consegui abrir o Compartilhar: ' + err.message, true); return false; }
+  };
+  if (celular && navigator.share) {
+    if (boa === undefined) { // ainda baixando a foto em alta qualidade: mostra um botão para tocar quando estiver pronta
+      abrirFolha(cabFolha('Parabéns para ' + esc((r.nome || '').trim().split(/\s+/)[0]), 'A foto vai em alta qualidade, com a mensagem pronta como legenda.') + `
+        <div class="esc-pub md-whats-ops"><button type="button" class="pub-op" id="pb-ir" disabled><span class="pub-ic verde">${ICONE_WHATS}</span><b>Enviar no WhatsApp</b><small id="pb-prep">Preparando a foto...</small></button></div>`);
+      const final = (await busca) || pequena;
+      const b = $('#pb-ir'); if (!b) return;
+      b.disabled = false; $('#pb-prep').textContent = 'Toque para abrir o Compartilhar e escolha o WhatsApp e a pessoa.';
+      b.addEventListener('click', async () => { if (final ? await compartilhar(final) : true) fecharFolha(); if (!final && tel.length >= 10) window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); });
+      return;
+    }
+    const arq = boa || pequena;
+    if (arq && (!navigator.canShare || navigator.canShare({files: [arq]}))) { await compartilhar(arq); return; }
   }
+  if (boa === undefined) boa = await busca;
+  const arq = boa || pequena;
+  if (!arq) { if (tel.length >= 10) window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); return; }
   let copiou = false;
   if (!celular) try { await navigator.clipboard.write([new ClipboardItem({'image/png': await paraPng(arq)})]); copiou = true; } catch {}
-  if (!copiou) { // sem acesso à área de transferência: baixa a foto para anexar
-    const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = arq.name; a.click(); URL.revokeObjectURL(a.href);
-  }
+  if (!copiou) { const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = arq.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   if (tel.length >= 10) window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-  aviso(copiou ? 'Foto copiada! Na conversa do WhatsApp, cole com Ctrl+V e envie junto com a mensagem.'
+  aviso(copiou ? 'Foto copiada! Na conversa do WhatsApp, cole com Ctrl+V: ela vai com a mensagem como legenda.'
                : celular ? 'A foto foi salva no celular. Na conversa do WhatsApp, toque no clipe 📎, escolha a foto e envie junto com a mensagem.'
                : 'A foto foi baixada. Anexe ela na conversa do WhatsApp e envie junto com a mensagem.');
 }
@@ -628,7 +678,7 @@ function novaFicha() {
   $('#carimbo').textContent = '';
   fichaSoLer(false);
   $('#ficha-niver').hidden = true;
-  form.foto.value = '';
+  form.foto.value = ''; fotoOriginalNova = null;
   for (const n of ['servindoQual', 'cargoQual', 'restricoes']) form[n].value = ''; // campos escondidos não voltam com o reset
   mostrarFoto();
   atualizarQual();
@@ -717,12 +767,28 @@ function reduzirFoto(arquivo) {
 }
 $('#btn-foto').addEventListener('click', () => $('#f-foto-arquivo').click());
 $('#foto-previa').addEventListener('click', () => $('#f-foto-arquivo').click());
-$('#btn-foto-remover').addEventListener('click', () => { form.foto.value = ''; mostrarFoto(); });
+$('#btn-foto-remover').addEventListener('click', () => { form.foto.value = ''; fotoOriginalNova = null; mostrarFoto(); });
+/* foto de perfil em alta qualidade: além da miniatura da planilha, guarda a foto como veio (para o WhatsApp) */
+let fotoOriginalNova = null;
+async function prepararOriginal(arq) {
+  if (/^image\/(jpeg|png|webp)$/.test(arq.type) && arq.size <= 15 * 1048576) return arq; // já está boa: vai como veio
+  try { // HEIC ou muito grande: vira JPEG de alta qualidade (até 4096 px no lado maior)
+    const url = URL.createObjectURL(arq), img = new Image();
+    await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = url; });
+    URL.revokeObjectURL(url);
+    const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93));
+    if (b) return new File([b], (arq.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg', {type: 'image/jpeg'});
+  } catch {}
+  return arq.size <= 15 * 1048576 ? arq : null;
+}
 $('#f-foto-arquivo').addEventListener('change', async e => {
   const arq = e.target.files[0]; e.target.value = '';
   if (!arq) return;
   if (!arq.type.startsWith('image/')) { aviso('Escolha um arquivo de imagem.', true); return; }
-  try { form.foto.value = await reduzirFoto(arq); mostrarFoto(); }
+  try { form.foto.value = await reduzirFoto(arq); mostrarFoto(); fotoOriginalNova = await prepararOriginal(arq); }
   catch (err) { aviso('Não consegui usar essa imagem: ' + err.message, true); }
 });
 
@@ -742,7 +808,14 @@ form.addEventListener('submit', async e => {
   const btn = $('#btn-salvar');
   carregando(btn, true);
   try {
-    await salvar(reg);
+    const salvo = await salvar(reg);
+    if (NUVEM && fotoOriginalNova && salvo && salvo.foto) {
+      try {
+        const f = fotoOriginalNova, r = await chamar('fotoMembroEnviar', {id: salvo.id, tipo: f.type || 'image/jpeg', dados: await lerBase64(f)});
+        const x = registros.find(y => y.id === salvo.id); if (x) x.fotoOriginal = r.fotoOriginal;
+        fotoCache.delete(salvo.id);
+      } catch (err) { aviso('A ficha foi salva, mas a foto em alta qualidade não subiu: ' + err.message, true); }
+    }
     const perdidos = [reg.foto && planilhaSemFoto && 'a foto', reg.servindoCNC && planilhaSemServindo && 'a resposta "Já está servindo na CNC?"'].filter(Boolean);
     if (perdidos.length) aviso(`Ficha salva, mas ${perdidos.join(' e ')} ${perdidos.length > 1 ? 'não ficaram guardadas' : 'não ficou guardada'}: falta atualizar o script da planilha.`, true);
     else aviso(dados.id ? 'Cadastro atualizado!' : 'Ficha salva! Seja bem-vindo à família CNC Church.');
@@ -1406,7 +1479,7 @@ $('#tema-btn').addEventListener('click', () => {
 
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
-const VERSAO_SCRIPT = 7;
+const VERSAO_SCRIPT = 8;
 let scriptInfo = {};
 async function verificarScript() {
   if (!NUVEM || !ehAdmin()) return;
@@ -1804,7 +1877,7 @@ $('#m-agenda-lista').addEventListener('click', e => {
 
 /* ---------- MÍDIAS: álbuns e arquivos no Google Drive (via script da planilha) ---------- */
 const MD_TIPOS = ['Culto', 'Santa Ceia', 'Evento', 'Batismo', 'Jovens', 'Conferência'];
-const MD_MAX = 20 * 1024 * 1024;
+const MD_MAX = 500 * 1024 * 1024, MD_DIRETO = 6 * 1024 * 1024; // até 6 MB vai de uma vez; maior vai em pedaços
 const md = {estado: 'nada', erro: '', pastas: null, usado: 0, limite: 0, link: '', albuns: [], arquivos: [], fotos: {}, links: {},
   aberto: '', sel: new Set(), tipo: 'todos', ano: '', busca: '', fila: [], enviando: 0};
 const mdMini = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w480`;
@@ -1884,7 +1957,7 @@ function desenharArquivos() {
     <div class="md-arq" data-ver="${esc(a.id)}" data-lista="arquivos">
       <div class="md-arq-im">${miniatura(a)}</div>
       <div class="md-arq-info"><div><b title="${esc(a.nome)}">${esc(a.nome.replace(/\.[^.]+$/, ''))}</b><small>${extensao(a.nome)} · ${tamanhoTxt(a.tamanho)}</small></div>
-        <div class="md-ac"><a class="md-mini" href="${mdBaixarUrl(a.id)}" target="_blank" rel="noopener" data-parar title="Baixar" aria-label="Baixar ${esc(a.nome)}">${ICONE_MD.down}</a><button type="button" class="md-mini w" data-whats="${esc(a.id)}" title="Enviar no WhatsApp" aria-label="Enviar ${esc(a.nome)} no WhatsApp">${ICONE_WHATS}</button></div></div>
+        <div class="md-ac"><button type="button" class="md-mini" data-md-baixar-um="${esc(a.id)}" title="Baixar" aria-label="Baixar ${esc(a.nome)}">${ICONE_MD.down}</button><button type="button" class="md-mini w" data-whats="${esc(a.id)}" title="Enviar no WhatsApp" aria-label="Enviar ${esc(a.nome)} no WhatsApp">${ICONE_WHATS}</button></div></div>
     </div>`).join('')
     : `<div class="vazio md-vazio">Nenhum arquivo ainda. Clique em <b>Adicionar arquivo</b> para guardar a logo e as artes da igreja.</div>`;
 }
@@ -2029,7 +2102,7 @@ const lerBase64 = arq => new Promise((ok, erro) => { const r = new FileReader();
 function subirArquivos(lista, pasta) {
   const novos = [...lista].map(f => ({f, pasta, estado: 'espera', erro: '', url: /^image\//.test(f.type) ? URL.createObjectURL(f) : ''}));
   if (!novos.length) return;
-  for (const n of novos) if (n.f.size > MD_MAX) { n.estado = 'erro'; n.erro = `maior que 20 MB (${tamanhoTxt(n.f.size)}): coloque direto na pasta do Drive`; }
+  for (const n of novos) if (n.f.size > MD_MAX) { n.estado = 'erro'; n.erro = `maior que 500 MB (${tamanhoTxt(n.f.size)}): coloque direto na pasta do Drive`; }
   md.fila.push(...novos); desenharEnvio(); trabalharFila();
 }
 async function trabalharFila() {
@@ -2039,8 +2112,8 @@ async function trabalharFila() {
     (async () => {
       for (let tentativa = 1; ; tentativa++) {
         try {
-          const dados = await lerBase64(item.f);
-          const r = await chamar('midiaEnviar', {pasta: item.pasta, nome: item.f.name || 'foto.jpg', tipo: item.f.type || 'application/octet-stream', dados});
+          const r = item.f.size > MD_DIRETO ? await enviarEmPedacos(item)
+            : await chamar('midiaEnviar', {pasta: item.pasta, nome: item.f.name || 'foto.jpg', tipo: item.f.type || 'application/octet-stream', dados: await lerBase64(item.f)});
           item.estado = 'ok';
           if (item.pasta === md.pastas.arquivos) md.arquivos.push(r.arquivo);
           else {
@@ -2051,7 +2124,7 @@ async function trabalharFila() {
           }
           break;
         } catch (err) {
-          if (tentativa < 3 && !/20 MB|fora da área/.test(err.message)) { await new Promise(z => setTimeout(z, 1500 * tentativa)); continue; }
+          if (tentativa < 3 && !/500 MB|fora da área/.test(err.message)) { await new Promise(z => setTimeout(z, 1500 * tentativa)); continue; }
           item.estado = 'erro'; item.erro = err.message; break;
         }
       }
@@ -2063,18 +2136,35 @@ async function trabalharFila() {
     if (!md.avisouFim) { md.avisouFim = true; aviso(erros ? `${plural(ok, '1 arquivo enviado', ok + ' arquivos enviados')}; ${plural(erros, '1 não foi', erros + ' não foram')}.` : `Pronto! ${plural(ok, '1 arquivo enviado', ok + ' arquivos enviados')} na qualidade original.`, !!erros); }
   } else md.avisouFim = false;
 }
+async function enviarEmPedacos(item) {
+  const f = item.f, ini = await chamar('midiaEnvioIniciar', {pasta: item.pasta, nome: f.name || 'video.mov', tipo: f.type || 'application/octet-stream', tamanho: f.size});
+  const P = ini.pedaco || 4194304; let pos = 0;
+  for (;;) {
+    let r;
+    for (let t = 1; ; t++) {
+      try { r = await chamar('midiaEnvioParte', {envio: ini.envio, inicio: pos, dados: await lerBase64(f.slice(pos, pos + P))}); break; }
+      catch (err) {
+        if (t >= 4 || /expirou/.test(err.message)) throw err;
+        await new Promise(z => setTimeout(z, 1500 * t));
+        try { const q = await chamar('midiaEnvioParte', {envio: ini.envio, consultar: true}); if (q.pronto) { r = q; break; } pos = q.recebido; } catch {}
+      }
+    }
+    if (r.pronto) return r;
+    pos = r.recebido; item.enviado = pos; desenharEnvio();
+  }
+}
 function desenharEnvio() {
   const caixas = [$('#md-envio')]; if (!caixas[0]) return;
   const f = md.fila, total = f.length;
   if (!total) { caixas[0].hidden = true; return; }
   const feitos = f.filter(x => x.estado === 'ok').length, erros = f.filter(x => x.estado === 'erro'), rodando = f.some(x => x.estado === 'espera' || x.estado === 'enviando');
-  const bytes = f.reduce((s, x) => s + x.f.size, 0), prontos = f.filter(x => x.estado === 'ok' || x.estado === 'erro').reduce((s, x) => s + x.f.size, 0);
+  const bytes = f.reduce((s, x) => s + x.f.size, 0), prontos = f.reduce((s, x) => s + (x.estado === 'ok' || x.estado === 'erro' ? x.f.size : x.estado === 'enviando' ? x.enviado || 0 : 0), 0);
   caixas[0].hidden = false;
   caixas[0].innerHTML = `<div class="tx"><b>${rodando ? `Enviando ${Math.min(total, feitos + erros.length + 1)} de ${total}` : `${plural(feitos, '1 arquivo enviado', feitos + ' arquivos enviados')}`}</b><span>${rodando ? `${tamanhoTxt(prontos)} de ${tamanhoTxt(bytes)} · qualidade original` : erros.length ? plural(erros.length, '1 com problema', erros.length + ' com problema') : 'tudo certo ✓'}</span>
       ${rodando ? '' : '<button type="button" class="md-envio-x" data-md-envio-fechar aria-label="Fechar">&times;</button>'}</div>
     <div class="bar"><i style="width:${bytes ? Math.round(prontos / bytes * 100) : 0}%"></i></div>
     <div class="md-fila">${f.slice(-14).map(x => `<span class="md-fila-it ${x.estado}" title="${esc(x.f.name + (x.erro ? ': ' + x.erro : ''))}">${x.url ? `<img src="${x.url}" alt="">` : `<em>${extensao(x.f.name)}</em>`}</span>`).join('')}</div>
-    ${erros.length ? `<div class="md-erros">${erros.slice(0, 4).map(x => `<div>⚠️ <b>${esc(x.f.name)}</b>: ${esc(x.erro)}</div>`).join('')}${erros.some(x => !/20 MB/.test(x.erro)) && !rodando ? '<button type="button" class="pilula claro peq" data-md-reenviar>Tentar de novo</button>' : ''}</div>` : ''}
+    ${erros.length ? `<div class="md-erros">${erros.slice(0, 4).map(x => `<div>⚠️ <b>${esc(x.f.name)}</b>: ${esc(x.erro)}</div>`).join('')}${erros.some(x => !/500 MB/.test(x.erro)) && !rodando ? '<button type="button" class="pilula claro peq" data-md-reenviar>Tentar de novo</button>' : ''}</div>` : ''}
     ${rodando ? '<div class="dica-md">💡 Pode continuar usando o site; só não feche esta página até terminar.</div>' : ''}`;
 }
 window.addEventListener('beforeunload', e => { if (md.fila.some(x => x.estado === 'espera' || x.estado === 'enviando')) { e.preventDefault(); e.returnValue = ''; } });
@@ -2096,7 +2186,7 @@ function desenharVisualizador() {
   $('#md-ver-ant').hidden = mdVer.i === 0; $('#md-ver-prox').hidden = mdVer.i >= mdVer.lista.length - 1;
   $('#md-ver-acoes').innerHTML = `
     <button type="button" class="w" data-ver-acao="whats">${ICONE_WHATS}WhatsApp</button>
-    <a href="${mdBaixarUrl(a.id)}" target="_blank" rel="noopener">${ICONE_MD.down}Baixar</a>
+    <button type="button" data-ver-acao="baixar">${ICONE_MD.down}Baixar</button>
     ${al ? `<button type="button" data-ver-acao="capa" class="${al.capa === a.id ? 'on' : ''}">${ICONE_MD.estrela}${al.capa === a.id ? 'É a capa' : 'Capa'}</button>` : `<button type="button" data-ver-acao="renomear">${ICONE_MD.lapis}Renomear</button>`}
     <button type="button" data-ver-acao="apagar">${ICONE_MD.lixo}Apagar</button>`;
 }
@@ -2129,11 +2219,38 @@ function enviarWhats(ids) {
       catch (err) { if (err.name !== 'AbortError') aviso('Não consegui compartilhar: ' + err.message, true); }
     });
   }
-  $('#mw-doc').addEventListener('click', () => { baixarVarios(itens.map(a => a.id)); fecharFolha(); });
+  $('#mw-doc').addEventListener('click', () => { fecharFolha(); setTimeout(() => baixarVarios(itens.map(a => a.id)), 50); });
 }
-function baixarVarios(ids) {
+function baixarPeloDrive(ids) {
   ids.forEach((id, k) => setTimeout(() => { const a = document.createElement('a'); a.href = mdBaixarUrl(id); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }, k * 700));
   if (ids.length > 1) aviso(`Baixando ${ids.length} arquivos. Se o navegador perguntar, permita vários downloads.`);
+}
+/* Baixar na qualidade original: o site busca o arquivo inteiro e, no celular, abre o "Compartilhar"
+   (Salvar imagem / Salvar vídeo / Salvar em Arquivos). No computador, baixa direto. Muito grande: pelo Drive. */
+function baixarVarios(ids) {
+  const todos = [...md.arquivos, ...Object.values(md.fotos).flat()];
+  const itens = ids.map(id => todos.find(a => a.id === id)).filter(Boolean); if (!itens.length) return;
+  const LIM = 30 * 1048576, total = itens.reduce((s, a) => s + (+a.tamanho || 0), 0);
+  if (itens.some(a => (+a.tamanho || 0) > LIM) || total > 90 * 1048576) { baixarPeloDrive(itens.map(a => a.id)); return; }
+  const toque = matchMedia('(pointer: coarse)').matches && !!navigator.share;
+  abrirFolha(cabFolha(itens.length > 1 ? `Baixar ${itens.length} arquivos` : 'Baixar', `${itens.length > 1 ? tamanhoTxt(total) : esc(itens[0].nome) + ' · ' + tamanhoTxt(total)} · qualidade original`) + `
+    <div class="esc-pub md-whats-ops"><button type="button" class="pub-op" id="bx-ok" disabled><span class="pub-ic">${ICONE_MD.down}</span><b>${toque ? 'Salvar no celular' : 'Baixar'}</b><small id="bx-prep">Preparando...</small></button></div>
+    ${toque ? '<div class="dica-md">Depois de tocar, escolha <b>Salvar imagem</b> (ou <b>Salvar vídeo</b>) para ir para a galeria, ou <b>Salvar em Arquivos</b>. Fica na qualidade original.</div>' : ''}`);
+  let feitos = 0, arquivos = null;
+  const salvarComum = fs => { fs.forEach((f, k) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); }, k * 400)); };
+  Promise.all(itens.map(async a => { const r = await chamar('midiaBaixar', {id: a.id}); $('#bx-prep') && ($('#bx-prep').textContent = `Preparando ${++feitos} de ${itens.length}...`); return arquivoDeBase64(r.dados, r.nome, r.tipo); }))
+    .then(fs => {
+      arquivos = fs; const b = $('#bx-ok'); if (!b) return;
+      if (!toque) { salvarComum(fs); fecharFolha(); aviso(fs.length > 1 ? `${fs.length} arquivos baixados na qualidade original.` : 'Baixado na qualidade original.'); return; }
+      b.disabled = false; $('#bx-prep').textContent = 'Pronto! Toque aqui para salvar.';
+    })
+    .catch(err => { $('#bx-prep') && ($('#bx-prep').innerHTML = 'Não consegui preparar: ' + esc(err.message) + ' <a href="#" id="bx-drive">Baixar pelo Drive</a>'); $('#bx-drive')?.addEventListener('click', e => { e.preventDefault(); baixarPeloDrive(itens.map(a => a.id)); fecharFolha(); }); });
+  $('#bx-ok').addEventListener('click', async () => {
+    if (!arquivos) return;
+    if (navigator.canShare && !navigator.canShare({files: arquivos})) { salvarComum(arquivos); fecharFolha(); return; }
+    try { await navigator.share({files: arquivos}); fecharFolha(); }
+    catch (err) { if (err.name !== 'AbortError') { salvarComum(arquivos); fecharFolha(); } }
+  });
 }
 
 /* ações nas fotos */
@@ -2222,7 +2339,7 @@ $('#vista-midias').addEventListener('click', e => {
     abrirFolha(cabFolha('Baixar o álbum inteiro', `${plural(fotos.length, '1 foto', fotos.length + ' fotos')} · ${tamanhoTxt(al.tamanho)} · qualidade original`) + `
       <div class="esc-pub"><a class="pub-op" href="${esc(md.links[al.id] || mdPasta(al.id))}" target="_blank" rel="noopener" data-fechar-depois><span class="pub-ic">${ICONE_MD.pasta}</span><b>Baixar pelo Google Drive (recomendado)</b><small>Abre a pasta do álbum: clique em “Fazer download” e o Drive junta tudo num arquivo .zip</small></a>
       ${fotos.length <= 40 ? `<button type="button" class="pub-op" id="bt-uma"><span class="pub-ic">${ICONE_MD.down}</span><b>Baixar uma por uma</b><small>Bom para poucas fotos. O navegador pode pedir para permitir vários downloads</small></button>` : ''}</div>`);
-    $('#bt-uma')?.addEventListener('click', () => { baixarVarios(fotos.map(a => a.id)); fecharFolha(); });
+    $('#bt-uma')?.addEventListener('click', () => { fecharFolha(); setTimeout(() => baixarVarios(fotos.map(a => a.id)), 50); });
     folha.querySelector('[data-fechar-depois]').addEventListener('click', () => setTimeout(fecharFolha, 100));
     return;
   }
@@ -2237,8 +2354,9 @@ $('#vista-midias').addEventListener('click', e => {
     return;
   }
   if (t.closest('[data-md-envio-fechar]')) { md.fila.forEach(x => x.url && URL.revokeObjectURL(x.url)); md.fila = []; desenharEnvio(); return; }
-  if (t.closest('[data-md-reenviar]')) { md.fila.forEach(x => { if (x.estado === 'erro' && !/20 MB/.test(x.erro)) { x.estado = 'espera'; x.erro = ''; } }); md.avisouFim = false; trabalharFila(); desenharEnvio(); return; }
+  if (t.closest('[data-md-reenviar]')) { md.fila.forEach(x => { if (x.estado === 'erro' && !/500 MB/.test(x.erro)) { x.estado = 'espera'; x.erro = ''; } }); md.avisouFim = false; trabalharFila(); desenharEnvio(); return; }
   const w = t.closest('[data-whats]'); if (w) { enviarWhats([w.dataset.whats]); return; }
+  const bx = t.closest('[data-md-baixar-um]'); if (bx) { baixarVarios([bx.dataset.mdBaixarUm]); return; }
   if (t.closest('[data-parar]')) return;
   const v = t.closest('[data-ver]');
   if (v) { if (v.dataset.lista === 'album' && md.sel.size) { const id = v.dataset.ver; md.sel.has(id) ? md.sel.delete(id) : md.sel.add(id); desenharAlbum(); } else abrirVisualizador(v.dataset.ver, v.dataset.lista); }
@@ -2259,6 +2377,7 @@ $('#md-ver').addEventListener('click', e => {
   const ac = t.closest('[data-ver-acao]'); if (!ac) return;
   const a = mdVer.lista[mdVer.i];
   if (ac.dataset.verAcao === 'whats') enviarWhats([a.id]);
+  else if (ac.dataset.verAcao === 'baixar') baixarVarios([a.id]);
   else if (ac.dataset.verAcao === 'capa') usarComoCapa(a.id);
   else if (ac.dataset.verAcao === 'renomear') renomearArquivo(a);
   else if (ac.dataset.verAcao === 'apagar') apagarArquivos([a.id], () => { mdVer.lista = mdVer.origem === 'arquivos' ? [...md.arquivos].sort((x, y) => (y.criado || '').localeCompare(x.criado || '')) : (md.fotos[md.aberto] || []); mdVer.i = Math.min(mdVer.i, mdVer.lista.length - 1); desenharVisualizador(); });

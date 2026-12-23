@@ -1434,3 +1434,11 @@ html[data-tema=escuro] .eq-comp{background:#16241D}
   .tp-item{flex:0 0 78%;scroll-snap-align:start}
   .tp-cab>span{font-size:11px;letter-spacing:.14em}
 }
+/* bilhete de aniversário: some sozinho e volta depois */
+.avisos{transition:opacity .5s ease,transform .5s ease}
+.avisos.escondido{opacity:0;transform:translateX(24px);pointer-events:none}
+.aviso-niver .enviar-foto{display:inline-flex;align-items:center;gap:5px;text-decoration:none!important;color:#128C4A!important;font-size:12px!important}
+.aviso-niver .enviar-foto svg{width:15px;height:15px}
+button.whats{border:0;cursor:pointer;padding:0}
+.aviso-niver .enviar-foto{white-space:normal;text-align:left;line-height:1.25}
+@media (max-width:720px){.aviso-niver .enviar-foto{font-size:10.5px!important;gap:4px}.aviso-niver .enviar-foto svg{width:13px;height:13px;flex:none}}

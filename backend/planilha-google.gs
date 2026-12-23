@@ -12,7 +12,7 @@
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 7;
+const VERSAO = 8;
 
 /* Acessos: cada pessoa da equipe tem usuário e senha fixos, guardados na aba "Acessos" desta planilha
  * (só quem é dono da planilha vê). O primeiro administrador entra com o usuário abaixo; a senha dele
@@ -31,7 +31,7 @@ const COLECOES = {
     'id', 'nome', 'nascimento', 'telefone', 'estadoCivil', 'igrejaAnterior',
     'batizado', 'serviuMinisterio', 'ministerioAnterior', 'cargo', 'cargoQual',
     'interesseServir', 'interesseQual', 'situacao', 'observacoes', 'criadoEm', 'atualizadoEm',
-    'foto', 'servindoCNC'
+    'foto', 'servindoCNC', 'fotoOriginal'
   ],
   Agenda: [
     'id', 'titulo', 'data', 'inicio', 'fim', 'local', 'tipo', 'ministerio', 'descricao', 'escala', 'cancelado', 'criadoEm', 'atualizadoEm'
@@ -77,11 +77,37 @@ function rotear_(acao, pedido, quem) {
   if (acao === 'listar') return { ok: true, registros: listar_('Membros').map(r => esconder_(quem, r)) };
   if (acao === 'salvar') {
     exigir_(quem, 'membros.editar');
-    const opc = { quem: quem, protegidos: pode_(quem, 'sensiveis.ver') ? [] : CAMPOS_SENSIVEIS };
-    const salvo = salvar_('Membros', pedido.registro, opc);
+    const opc = { quem: quem, protegidos: (pode_(quem, 'sensiveis.ver') ? [] : CAMPOS_SENSIVEIS).concat(['fotoOriginal']) };
+    const reg = Object.assign({}, pedido.registro || {}); delete reg.fotoOriginal; // a foto original só muda pelo fotoMembroEnviar
+    let salvo = salvar_('Membros', reg, opc);
+    if (salvo.fotoOriginal && (!salvo.foto || (opc.antigo && opc.antigo.foto !== salvo.foto))) { // tirou ou trocou a foto
+      lixoFotoOriginal_(salvo.fotoOriginal);
+      salvo = salvar_('Membros', { id: salvo.id, fotoOriginal: '' }, { soCampos: ['fotoOriginal'] });
+    }
     if (!opc.antigo) registrar_(quem, 'membros', 'criou a ficha de', salvo.nome, '');
     else { const d = diferencas_(opc.antigo, salvo); if (d.length) registrar_(quem, 'membros', 'editou a ficha de', salvo.nome, d, null, 10); }
     return { ok: true, registro: esconder_(quem, salvo) };
+  }
+  if (acao === 'fotoMembroEnviar') { // a foto de perfil na qualidade original (para mandar no WhatsApp)
+    exigir_(quem, 'membros.editar');
+    const r = listar_('Membros').filter(x => x.id === String(pedido.id || ''))[0];
+    if (!r) throw new Error('Ficha não encontrada.');
+    const bytes = Utilities.base64Decode(String(pedido.dados || ''));
+    if (!bytes.length) throw new Error('Foto vazia.');
+    if (bytes.length > MIDIA_MAX_BYTES) throw new Error('Foto maior que 20 MB.');
+    const tipo = /^image\/(jpeg|png|webp|heic|heif)$/.test(String(pedido.tipo)) ? String(pedido.tipo) : 'image/jpeg';
+    const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif' }[tipo];
+    const arq = pastaFotosMembros_().createFile(Utilities.newBlob(bytes, tipo, String(r.nome || 'membro').replace(/[\/\\]/g, '-').slice(0, 80) + ' - ' + r.id.slice(0, 8) + ext));
+    if (r.fotoOriginal) lixoFotoOriginal_(r.fotoOriginal);
+    salvar_('Membros', { id: r.id, fotoOriginal: arq.getId() }, { soCampos: ['fotoOriginal'] });
+    return { ok: true, fotoOriginal: arq.getId() };
+  }
+  if (acao === 'fotoMembroBaixar') {
+    exigir_(quem, 'membros.ver');
+    const r = listar_('Membros').filter(x => x.id === String(pedido.id || ''))[0];
+    if (!r || !r.fotoOriginal) throw new Error('Esta ficha não tem a foto original guardada.');
+    const a = arquivoFotoMembro_(r.fotoOriginal);
+    return { ok: true, nome: a.getName(), tipo: a.getMimeType(), dados: Utilities.base64Encode(a.getBlob().getBytes()) };
   }
   if (acao === 'excluir') {
     exigir_(quem, 'membros.excluir');
@@ -191,7 +217,7 @@ function esconder_(quem, r) {
 }
 // o que mudou: [[campo, antes, depois], ...]
 function diferencas_(antigo, novo) {
-  const pular = ['id', 'criadoEm', 'atualizadoEm', 'criadoPor', 'atualizadoPor'];
+  const pular = ['id', 'criadoEm', 'atualizadoEm', 'criadoPor', 'atualizadoPor', 'fotoOriginal'];
   const curto = v => { v = String(v == null ? '' : v); return v.length > 160 ? v.slice(0, 157) + '...' : v; };
   return Object.keys(novo).filter(k => pular.indexOf(k) < 0 && String(antigo[k] == null ? '' : antigo[k]) !== String(novo[k] == null ? '' : novo[k]))
     .map(k => k === 'foto' ? [k, antigo[k] ? '(foto)' : '', novo[k] ? '(foto nova)' : ''] : k === 'escala' ? [k, '', '(mudou)'] : [k, curto(antigo[k]), curto(novo[k])]);
@@ -355,7 +381,7 @@ function midiaComPermissao_(acao, pedido, quem) {
   const r = midia_(acao, pedido);
   if (acao === 'midiaAlbumSalvar') registrar_(quem, 'midias', (pedido.album || {}).id ? 'editou o álbum' : 'criou o álbum', r.album.tema, '', null, (pedido.album || {}).id ? 10 : 0);
   if (acao === 'midiaAlbumExcluir') registrar_(quem, 'midias', 'apagou o álbum', antes, '');
-  if (acao === 'midiaEnviar') registrar_(quem, 'midias', 'enviou arquivos em', nomePasta(pedido.pasta), '1', null, 30);
+  if (acao === 'midiaEnviar' || (acao === 'midiaEnvioParte' && r.pronto)) registrar_(quem, 'midias', 'enviou arquivos em', nomePasta(acao === 'midiaEnviar' ? pedido.pasta : r.pasta), '1', null, 30);
   if (acao === 'midiaExcluir') registrar_(quem, 'midias', 'apagou arquivos', '', String((pedido.ids || [pedido.id]).length), null, 10);
   if (acao === 'midiaMover') registrar_(quem, 'midias', 'moveu arquivos para', nomePasta(pedido.pasta), String((pedido.ids || [pedido.id]).length), null, 10);
   if (acao === 'midiaRenomear') registrar_(quem, 'midias', 'renomeou o arquivo', r.arquivo.nome, '');
@@ -486,7 +512,18 @@ function excluir_(nome, id) {
  * pode ver" para as fotos aparecerem rápido no site (ninguém acha sem o link).
  * Fotos colocadas direto no Drive, dentro dessas pastas, também aparecem no site.
  * ===================================================================== */
-const MIDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB por arquivo enviado pelo site
+const MIDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB por arquivo enviado de uma vez
+const MIDIA_MAX_GRANDE = 500 * 1024 * 1024; // até 500 MB enviando em pedaços (vídeos)
+const MIDIA_PEDACO = 4 * 1024 * 1024; // tamanho de cada pedaço (múltiplo de 256 KB, como o Drive pede)
+
+// Fotos de perfil na qualidade original: pasta só do dono da planilha (não fica com link aberto)
+function pastaFotosMembros_() { return pastaGuardada_('fotosMembros', 'Fotos dos membros CNC (originais)', null); }
+function arquivoFotoMembro_(id) {
+  const a = DriveApp.getFileById(id), pasta = pastaFotosMembros_().getId(), pais = a.getParents();
+  while (pais.hasNext()) if (pais.next().getId() === pasta) return a;
+  throw new Error('Foto fora da pasta das fotos dos membros.');
+}
+function lixoFotoOriginal_(id) { try { arquivoFotoMembro_(id).setTrashed(true); } catch (e) {} }
 
 // Rode esta função uma vez no editor (botão Executar) para dar permissão ao Drive e criar as pastas.
 function autorizarDrive() {
@@ -612,6 +649,44 @@ function midia_(acao, pedido) {
     const a = pasta.createFile(Utilities.newBlob(bytes, String(pedido.tipo || 'application/octet-stream'), nome));
     compartilhar_(a);
     return { ok: true, arquivo: infoArquivo_(a) };
+  }
+  // arquivos grandes (vídeos, fotos pesadas): vão em pedaços direto para o Drive, na qualidade original
+  if (acao === 'midiaEnvioIniciar') {
+    const pasta = pastaMidia_(pedido.pasta, p);
+    const total = Math.floor(Number(pedido.tamanho) || 0);
+    if (total <= 0) throw new Error('Arquivo vazio.');
+    if (total > MIDIA_MAX_GRANDE) throw new Error('Arquivo maior que ' + Math.round(MIDIA_MAX_GRANDE / 1048576) + ' MB: coloque direto na pasta do Drive.');
+    const nome = String(pedido.nome || 'arquivo').replace(/[\/\\]/g, '-').slice(0, 120);
+    const tipo = String(pedido.tipo || 'application/octet-stream').slice(0, 100);
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
+      method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': tipo, 'X-Upload-Content-Length': String(total) },
+      payload: JSON.stringify({ name: nome, parents: [pasta.getId()], mimeType: tipo })
+    });
+    const h = r.getHeaders(), url = h.Location || h.location;
+    if (r.getResponseCode() !== 200 || !url) throw new Error('O Drive não aceitou começar o envio (' + r.getResponseCode() + ').');
+    const chave = Utilities.getUuid();
+    CacheService.getScriptCache().put('up_' + chave, JSON.stringify({ url: url, total: total, pasta: pasta.getId() }), 21600);
+    return { ok: true, envio: chave, pedaco: MIDIA_PEDACO };
+  }
+  if (acao === 'midiaEnvioParte') {
+    const s = JSON.parse(CacheService.getScriptCache().get('up_' + String(pedido.envio || '')) || 'null');
+    if (!s) throw new Error('O envio demorou demais e expirou. Tente de novo.');
+    const bytes = pedido.consultar ? [] : Utilities.base64Decode(String(pedido.dados || ''));
+    const ini = Math.floor(Number(pedido.inicio) || 0);
+    const r = UrlFetchApp.fetch(s.url, {
+      method: 'put', contentType: 'application/octet-stream', muteHttpExceptions: true,
+      headers: { 'Content-Range': bytes.length ? 'bytes ' + ini + '-' + (ini + bytes.length - 1) + '/' + s.total : 'bytes */' + s.total },
+      payload: bytes.length ? bytes : ''
+    });
+    const code = r.getResponseCode();
+    if (code === 308) { const m = /bytes=0-(\d+)/.exec(String(r.getHeaders().Range || r.getHeaders().range || '')); return { ok: true, pronto: false, recebido: m ? Number(m[1]) + 1 : 0 }; }
+    if (code === 200 || code === 201) {
+      const a = DriveApp.getFileById(JSON.parse(r.getContentText()).id);
+      compartilhar_(a); CacheService.getScriptCache().remove('up_' + pedido.envio);
+      return { ok: true, pronto: true, arquivo: infoArquivo_(a), pasta: s.pasta };
+    }
+    throw new Error('O Drive recusou uma parte do arquivo (' + code + '). Tente de novo.');
   }
   if (acao === 'midiaExcluir') {
     (pedido.ids || [pedido.id]).forEach(id => arquivoMidia_(id, p).setTrashed(true));
