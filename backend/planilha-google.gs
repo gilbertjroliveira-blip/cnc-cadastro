@@ -12,7 +12,7 @@
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 5;
+const VERSAO = 6;
 const USUARIO = 'CNC';
 const SENHA = 'Jesus';
 
