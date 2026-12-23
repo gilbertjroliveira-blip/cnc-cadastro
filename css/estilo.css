@@ -1409,3 +1409,28 @@ html[data-tema=escuro] .eq-comp{background:#16241D}
 .eq-filtros select{width:auto;flex:0 0 auto;min-width:180px;padding-right:36px}
 @media (max-width:720px){ .eq-filtros select{flex:1 1 140px;min-width:0} .veu .eq-form{border-radius:0;padding:18px 16px 30px} }
 [hidden]{display:none!important}
+/* topo do Início: próximos cultos e compromissos */
+.topo-prox{margin-top:26px;max-width:1000px}
+.tp-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.tp-cab>span{font-weight:800;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:#C9D7F4}
+.tp-ver{display:inline-flex;align-items:center;gap:4px;border:0;background:none;cursor:pointer;font:800 12.5px Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#fff;padding:4px 2px;white-space:nowrap}
+.tp-ver svg{width:15px;height:15px}.tp-ver:hover{text-decoration:underline}
+.tp-lista{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tp-item{display:flex;align-items:flex-start;gap:12px;text-align:left;cursor:pointer;font-family:inherit;color:#fff;padding:14px;border-radius:18px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);transition:.18s;min-width:0}
+.tp-item:hover{background:rgba(255,255,255,.17);transform:translateY(-2px)}
+.tp-dia{flex:0 0 48px;height:52px;border-radius:14px;background:#fff;color:var(--azul);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.tp-dia b{font-size:21px;font-weight:900}.tp-dia small{font-size:10.5px;font-weight:800;text-transform:uppercase;margin-top:3px;color:var(--marinho)}
+.tp-info{display:flex;flex-direction:column;gap:4px;min-width:0;align-items:flex-start}
+.tp-tit{font-weight:800;font-size:14.5px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tp-det{font-size:12.5px;font-weight:600;color:#D3DEF5}
+.tp-info .selo{font-size:9.5px;padding:3px 8px;margin-top:2px}
+.tp-item.cancelado .tp-tit{text-decoration:line-through;opacity:.7}
+.tp-vazio{color:#D3DEF5;font-weight:600;font-size:14px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.08);grid-column:1/-1}
+@media (max-width:980px){.tp-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){
+  .tp-lista{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -22px;padding:2px 22px 6px;scroll-padding:0 22px;scrollbar-width:none}
+  .tp-lista::-webkit-scrollbar{display:none}
+  .tp-item{flex:0 0 78%;scroll-snap-align:start}
+  .tp-cab>span{font-size:11px;letter-spacing:.14em}
+}

@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=20261223d">
-<link rel="stylesheet" href="css/tema-escuro.css?v=20261223d">
+<link rel="stylesheet" href="css/estilo.css?v=20261223e">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261223e">
 <script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
 try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
@@ -88,7 +88,10 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
           <h1 class="topo-saudacao"><span id="topo-saudacao">Olá</span>, <em>família CNC Church</em></h1>
           <p class="topo-resumo" id="topo-resumo"></p>
           <div class="aviso-script" id="aviso-script" hidden></div>
-          <button class="pilula branco" data-ir="ficha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nova ficha</button>
+          <div class="topo-prox" id="topo-prox" hidden>
+            <div class="tp-cab"><span>Próximos cultos e compromissos</span><button type="button" class="tp-ver" data-ir="agenda">Ver agenda <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
+            <div class="tp-lista" id="topo-prox-lista"></div>
+          </div>
         </div>
         <div class="busca-topo">
           <label class="caixa-vidro">
@@ -568,7 +571,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 <div class="toast" id="toast" role="status"></div>
 <div id="impressao" aria-hidden="true"></div>
 
-<script src="js/config.js?v=20261223d"></script>
-<script src="js/app.js?v=20261223d"></script>
+<script src="js/config.js?v=20261223e"></script>
+<script src="js/app.js?v=20261223e"></script>
 </body>
 </html>

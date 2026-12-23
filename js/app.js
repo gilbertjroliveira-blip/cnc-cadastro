@@ -289,6 +289,29 @@ function desenharTopo() {
 }
 setInterval(() => { if ($('#tela-app').style.display === 'block') desenharTopo(); }, 60000);
 
+/* ---------- topo: próximos cultos, eventos e compromissos ---------- */
+function desenharTopoProximos() {
+  const caixa = $('#topo-prox'); if (!caixa) return;
+  const hoje = iso(new Date()), amanha = iso(new Date(Date.now() + 864e5));
+  const pd = agendaOk && pode('agenda.ver');
+  const prox = pd ? agenda.filter(c => c.data >= hoje).sort(ordemAg).slice(0, 4) : [];
+  caixa.hidden = !pd;
+  $('#topo-prox-lista').innerHTML = prox.length ? prox.map(c => {
+    const d = dataDe(c.data), quando = c.data === hoje ? 'Hoje' : c.data === amanha ? 'Amanhã' : dataLonga(d).split(',')[0];
+    return `<button type="button" class="tp-item ${cancelado(c) ? 'cancelado' : ''}" data-topo-prox="${esc(c.id)}">
+      <span class="tp-dia"><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></span>
+      <span class="tp-info"><span class="tp-tit">${esc(c.titulo)}</span>
+        <span class="tp-det">${cancelado(c) ? 'Não haverá' : esc(quando + (c.inicio ? ' · ' + c.inicio : ''))}</span>
+        <span class="selo ${classeTipo(c.tipo)}">${esc(c.tipo || 'Outro')}</span></span></button>`; }).join('')
+    : '<div class="tp-vazio">Nenhum compromisso marcado na agenda.</div>';
+}
+$('#topo-prox').addEventListener('click', e => {
+  const b = e.target.closest('[data-topo-prox]'); if (!b) return;
+  const c = agenda.find(x => x.id === b.dataset.topoProx); if (!c) return;
+  const d = dataDe(c.data); agAno = d.getFullYear(); agMes = d.getMonth(); agDia = '';
+  irPara('agenda'); abrirCompromisso(c);
+});
+
 /* ---------- aniversariantes dos próximos 7 dias ---------- */
 const ICONE_WHATS = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.2-1.3c-.1-.1-.2-.2-.5-.3z"/></svg>';
 const diaSemana = d => d.toLocaleDateString('pt-BR', {weekday: 'long'}).replace('-feira', '').replace(/^./, c => c.toUpperCase());
@@ -1761,6 +1784,7 @@ $('#vista-agenda').addEventListener('click', e => {
 
 /* ---------- Início: próximos compromissos ---------- */
 function desenharProximos() {
+  desenharTopoProximos();
   const alvo = $('#m-agenda-lista'); if (!alvo) return;
   if (!agendaOk) { alvo.innerHTML = '<div class="vazio">A agenda aparece aqui depois de atualizar o script da planilha.</div>'; return; }
   const prox = agenda.filter(c => c.data >= iso(new Date())).sort(ordemAg).slice(0, 3);
