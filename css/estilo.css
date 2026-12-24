@@ -1515,3 +1515,11 @@ button.esc-barra:hover{background:rgba(29,78,186,.08)}
 .pb-msg:focus{outline:none;border-color:var(--azul)}
 .pb-msg{font-size:16px}
 @media (max-width:640px){.pb-foto{max-height:170px}.pb-msg{min-height:0}#pb-msg{height:132px}}
+/* barra "Próximos cultos": o mais próximo com luz de destaque */
+.tp-item.proximo{border-color:rgba(255,255,255,.75);background:rgba(255,255,255,.16);box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 26px -2px rgba(157,184,238,.65);animation:tpLuz 2.8s ease-in-out infinite}
+.tp-item.proximo .tp-dia{box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.tp-prox-selo{display:inline-flex;align-items:center;gap:4px;background:#fff;color:var(--azul);border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+@keyframes tpLuz{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 20px -4px rgba(157,184,238,.5)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 32px 0 rgba(157,184,238,.8)}}
+@media (prefers-reduced-motion:reduce){.tp-item.proximo{animation:none}}
+.topo-boasvindas{margin:-4px 0 10px;font-size:17px;font-weight:700;color:#C9D8F5;letter-spacing:.01em}
+@media (max-width:640px){.topo-boasvindas{font-size:15px}}

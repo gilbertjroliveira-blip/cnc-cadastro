@@ -418,3 +418,30 @@ html[data-tema=escuro] .mt-hora{background:#090A0C}
 html[data-tema=escuro] .mt-hora input{background:#060709;border-color:#1A1C21;color:#DEDED2;color-scheme:dark}
 html[data-tema=escuro] .pb-foto{background:#090A0C}
 html[data-tema=escuro] .pb-msg{background:#060709;border-color:#1A1C21;color:#DEDED2}
+/* ===== tema escuro: fundo um pouco mais claro e tudo que é selecionado bem visível ===== */
+html[data-tema=escuro]{--fundo:#16181C}
+html[data-tema=escuro] body,html[data-tema=escuro] .fundo{background:#16181C}
+/* opções Sim/Não, A–Z/Recentes etc. */
+html[data-tema=escuro] .opcoes span{background:#121419;color:#B8C9E6;box-shadow:inset 0 0 0 1.5px #2C3547}
+html[data-tema=escuro] .opcoes label:hover span{box-shadow:inset 0 0 0 1.5px #5F7FB5}
+html[data-tema=escuro] .opcoes input:checked+span{background:#3567D6;color:#fff;box-shadow:0 0 0 2px rgba(142,177,219,.5),0 8px 18px -8px rgba(53,103,214,.95)}
+html[data-tema=escuro] .opcoes input:focus-visible+span{outline:3px solid #8EB1DB}
+/* filtros, menu, abas, passos da ficha, pílulas */
+html[data-tema=escuro] .filtros button.ativo,html[data-tema=escuro] .ml-lado .filtros button.ativo,html[data-tema=escuro] .ag-lado .filtros button.ativo{background:#3567D6;color:#fff;box-shadow:0 0 0 2px rgba(142,177,219,.4)}
+html[data-tema=escuro] .filtros button.ativo b,html[data-tema=escuro] .ml-lado .filtros button.ativo b,html[data-tema=escuro] .ag-lado .filtros button.ativo b{color:#fff}
+html[data-tema=escuro] nav button.ativo{background:#3567D6;color:#fff}
+html[data-tema=escuro] .ag-abas{background:#0C0D10;box-shadow:inset 0 0 0 1px #1F2530}
+html[data-tema=escuro] .ag-abas button{color:#9AA3B5}
+html[data-tema=escuro] .ag-abas button.ativo{background:#3567D6;color:#fff;box-shadow:0 6px 14px -8px rgba(53,103,214,.9)}
+html[data-tema=escuro] .fc-passos a.ativo{background:#3567D6;color:#fff;border-color:#8EB1DB}
+html[data-tema=escuro] .fc-passos a.ativo b{background:#fff;color:#3567D6}
+html[data-tema=escuro] .esc-pilulas button{background:#121419;color:#B8C9E6;box-shadow:inset 0 0 0 1.5px #2C3547}
+html[data-tema=escuro] .esc-pilulas button.on{background:#3567D6;color:#fff;box-shadow:0 0 0 2px rgba(142,177,219,.45)}
+html[data-tema=escuro] .eq-perfis button.ativo{background:#3567D6;border-color:#8EB1DB;color:#fff}
+html[data-tema=escuro] .ag-d.sel{background:#3567D6;color:#fff;box-shadow:0 0 0 2px rgba(142,177,219,.5)}
+/* caixas de marcar e campos: borda visível e foco claro */
+html[data-tema=escuro] .eq-chk i{border-color:#4A5A78}
+html[data-tema=escuro] input[type=checkbox],html[data-tema=escuro] input[type=radio]{accent-color:#4F86F0}
+html[data-tema=escuro] :is(button,a,label,input,select,textarea):focus-visible{outline:2px solid #8EB1DB;outline-offset:2px}
+html[data-tema=escuro] .tp-item.proximo{border-color:rgba(142,177,219,.9);background:rgba(142,177,219,.16)}
+html[data-tema=escuro] .tp-prox-selo{background:#8EB1DB;color:#0A1430}

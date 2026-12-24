@@ -277,6 +277,10 @@ $('.mosaico').addEventListener('click', e => {
 function desenharTopo() {
   const agora = new Date(), h = agora.getHours();
   $('#topo-saudacao').textContent = h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite';
+  // saudação com o nome de quem entrou (ex.: "Boa noite, Gabriele!")
+  const n1 = String(sessao()?.nome || '').trim().split(/\s+/)[0] || '', nome = n1 && n1[0].toUpperCase() + n1.slice(1).toLowerCase();
+  $('#topo-nome').textContent = nome ? nome + '!' : 'família CNC Church';
+  $('#topo-boasvindas').hidden = !nome;
   const data = agora.toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'long'}).replace('-feira', '');
   $('#topo-data').textContent = data.charAt(0).toUpperCase() + data.slice(1);
   const hoje = registros.filter(r => diasParaAniversario(r.nascimento) === 0).length;
@@ -296,11 +300,12 @@ function desenharTopoProximos() {
   const pd = agendaOk && pode('agenda.ver');
   const prox = pd ? agenda.filter(c => c.data >= hoje).sort(ordemAg).slice(0, 4) : [];
   caixa.hidden = !pd;
+  const primeiro = prox.find(c => !cancelado(c)); // o próximo que vai acontecer de verdade ganha destaque
   $('#topo-prox-lista').innerHTML = prox.length ? prox.map(c => {
-    const d = dataDe(c.data), quando = c.data === hoje ? 'Hoje' : c.data === amanha ? 'Amanhã' : dataLonga(d).split(',')[0];
-    return `<button type="button" class="tp-item ${cancelado(c) ? 'cancelado' : ''}" data-topo-prox="${esc(c.id)}">
+    const d = dataDe(c.data), quando = c.data === hoje ? 'Hoje' : c.data === amanha ? 'Amanhã' : dataLonga(d).split(',')[0], eh = c === primeiro;
+    return `<button type="button" class="tp-item ${cancelado(c) ? 'cancelado' : ''} ${eh ? 'proximo' : ''}" data-topo-prox="${esc(c.id)}"${eh ? ' aria-label="Próximo: ' + esc(c.titulo) + '"' : ''}>
       <span class="tp-dia"><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></span>
-      <span class="tp-info"><span class="tp-tit">${esc(c.titulo)}</span>
+      <span class="tp-info">${eh ? '<span class="tp-prox-selo">★ Próximo</span>' : ''}<span class="tp-tit">${esc(c.titulo)}</span>
         <span class="tp-det">${cancelado(c) ? 'Não haverá' : esc(quando + (c.inicio ? ' · ' + c.inicio : ''))}</span>
         <span class="selo ${classeTipo(c.tipo)}">${esc(c.tipo || 'Outro')}</span></span></button>`; }).join('')
     : '<div class="tp-vazio">Nenhum compromisso marcado na agenda.</div>';

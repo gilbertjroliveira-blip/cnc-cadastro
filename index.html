@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=20261223k">
-<link rel="stylesheet" href="css/tema-escuro.css?v=20261223k">
+<link rel="stylesheet" href="css/estilo.css?v=20261224b">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261224b">
 <script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
 try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
@@ -85,7 +85,8 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
         <div class="topo-dentro">
           <img class="topo-logo" src="img/logo-cnc.png" alt="CNC Church">
           <div class="topo-data" id="topo-data"></div>
-          <h1 class="topo-saudacao"><span id="topo-saudacao">Olá</span>, <em>família CNC Church</em></h1>
+          <h1 class="topo-saudacao"><span id="topo-saudacao">Olá</span>, <em id="topo-nome">família CNC Church</em></h1>
+          <p class="topo-boasvindas" id="topo-boasvindas" hidden>Boas-vindas à família CNC Church</p>
           <p class="topo-resumo" id="topo-resumo"></p>
           <div class="aviso-script" id="aviso-script" hidden></div>
           <div class="topo-prox" id="topo-prox" hidden>
@@ -585,7 +586,7 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 <div class="toast" id="toast" role="status"></div>
 <div id="impressao" aria-hidden="true"></div>
 
-<script src="js/config.js?v=20261223k"></script>
-<script src="js/app.js?v=20261223k"></script>
+<script src="js/config.js?v=20261224b"></script>
+<script src="js/app.js?v=20261224b"></script>
 </body>
 </html>
