@@ -1527,3 +1527,5 @@ button.esc-barra:hover{background:rgba(29,78,186,.08)}
 .pb-passos{margin:8px 0 14px;padding-left:22px;display:grid;gap:8px;font-size:14.5px;font-weight:600;line-height:1.5;color:var(--marinho)}
 .topo-boasvindas{font-size:22px;font-weight:800;color:#E3ECFC;margin:-2px 0 10px}
 @media (max-width:640px){.topo-boasvindas{font-size:18px}}
+.topo-boasvindas{font-size:clamp(20px,2.4vw,27px);line-height:1.25;margin:-2px 0 12px}
+@media (max-width:640px){.topo-boasvindas{font-size:20px}}
