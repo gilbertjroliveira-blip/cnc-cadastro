@@ -1574,7 +1574,7 @@ $('#tema-btn').addEventListener('click', () => {
 
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
-const VERSAO_SCRIPT = 9;
+const VERSAO_SCRIPT = 10;
 let scriptInfo = {};
 async function verificarScript() {
   if (!NUVEM || !ehAdmin()) return;

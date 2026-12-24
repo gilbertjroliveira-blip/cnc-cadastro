@@ -12,7 +12,7 @@
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 9;
+const VERSAO = 10;
 
 /* Acessos: cada pessoa da equipe tem usuário e senha fixos, guardados na aba "Acessos" desta planilha
  * (só quem é dono da planilha vê). O primeiro administrador entra com o usuário abaixo; a senha dele
@@ -208,7 +208,7 @@ function autenticar_(pedido) {
   cache.remove('tent_' + u);
   return { id: a.id, usuario: a.usuario, nome: a.nome || a.usuario, perfil: a.perfil, admin: a.perfil === 'admin',
     perm: String(a.permissoes || '').split(',').map(x => x.trim()).filter(x => PERMISSOES.indexOf(x) >= 0),
-    travadas: a.perfil === 'admin' ? [] : listaIds_(a.fichasTravadas) };
+    travadas: a.perfil === 'admin' ? [] : listaIds_(a.fichasTravadas), membroId: String(a.membroId || '') };
 }
 // fichas que este acesso pode ver, mas não pode mexer (o administrador escolhe na aba Equipe)
 function listaIds_(v) { try { const l = JSON.parse(v || '[]'); return Array.isArray(l) ? l.map(String).filter(Boolean).slice(0, 200) : []; } catch (e) { return []; } }
@@ -222,8 +222,10 @@ function exigir_(quem) {
   if (!ps.some(p => pode_(quem, p))) throw new Error('Você não tem permissão para isso. Fale com o responsável.');
 }
 function esconder_(quem, r) {
-  if (pode_(quem, 'sensiveis.ver')) return r;
-  const c = {}; Object.keys(r).forEach(k => { c[k] = CAMPOS_SENSIVEIS.indexOf(k) >= 0 ? '' : r[k]; });
+  // observação travada: só o administrador e a própria pessoa (acesso ligado à ficha dela) veem
+  const veTravada = quem.admin || (quem.membroId && quem.membroId === String(r.id));
+  const c = {}; Object.keys(r).forEach(k => {
+    c[k] = k === 'obsTravada' ? (veTravada ? r[k] : '') : (!pode_(quem, 'sensiveis.ver') && CAMPOS_SENSIVEIS.indexOf(k) >= 0 ? '' : r[k]); });
   return c;
 }
 // o que mudou: [[campo, antes, depois], ...]
