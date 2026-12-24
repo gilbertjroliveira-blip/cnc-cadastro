@@ -445,3 +445,5 @@ html[data-tema=escuro] input[type=checkbox],html[data-tema=escuro] input[type=ra
 html[data-tema=escuro] :is(button,a,label,input,select,textarea):focus-visible{outline:2px solid #8EB1DB;outline-offset:2px}
 html[data-tema=escuro] .tp-item.proximo{border-color:rgba(142,177,219,.9);background:rgba(142,177,219,.16)}
 html[data-tema=escuro] .tp-prox-selo{background:#8EB1DB;color:#0A1430}
+html[data-tema=escuro] .pb-dica{background:#2C210D;color:#FFC570}
+html[data-tema=escuro] .pb-passos{color:#DEDED2}

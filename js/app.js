@@ -556,11 +556,14 @@ async function enviarParabens(r) {
     <div class="pb-caixa">${pequena || fotoValida(r.foto) ? `<img class="pb-foto" id="pb-foto" src="${esc(r.foto)}" alt="Foto de ${esc(r.nome)}">` : ''}
       <label class="fc-rot" for="pb-msg">Mensagem (legenda da foto)</label>
       <textarea id="pb-msg" class="pb-msg" rows="7">${esc(mensagemParabens(r))}</textarea></div>
-    <div class="esc-pub md-whats-ops"><button type="button" class="pub-op" id="pb-ir" disabled><span class="pub-ic verde">${ICONE_WHATS}</span><b>Enviar no WhatsApp</b><small id="pb-prep">Preparando a foto em alta qualidade...</small></button></div>`);
+    <div class="esc-pub md-whats-ops">${!celular && navigator.canShare ? `<button type="button" class="pub-op" id="pb-share" disabled><span class="pub-ic verde">${ICONE_WHATS}</span><b>Enviar pelo WhatsApp do computador</b><small>Abre o Compartilhar do Windows/Mac: escolha o WhatsApp e a pessoa. A foto e a mensagem vão juntas</small></button>` : ''}
+      <button type="button" class="pub-op" id="pb-ir" disabled><span class="pub-ic ${celular ? 'verde' : ''}">${celular ? ICONE_WHATS : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>'}</span><b>${celular ? 'Enviar no WhatsApp' : 'Copiar a foto e abrir a conversa'}</b><small id="pb-prep">Preparando a foto em alta qualidade...</small></button></div>
+    ${pequena && !r.fotoOriginal ? '<p class="esc-dica pb-dica">💡 Esta foto foi salva antes do site guardar a original, por isso está em qualidade menor. Para mandar em alta qualidade, abra a ficha e coloque a foto de novo.</p>' : ''}`);
   const pronto = boa => {
     if (!$('#pb-ir')) return;
     if (boa) { arq = boa; const u = URL.createObjectURL(boa); const im = $('#pb-foto'); if (im) { im.onload = () => setTimeout(() => URL.revokeObjectURL(u), 1000); im.src = u; } }
     pronta = true; $('#pb-ir').disabled = false;
+    const sh = $('#pb-share'); if (sh) { if (arq && navigator.canShare({files: [arq]})) sh.disabled = false; else sh.remove(); }
     $('#pb-prep').textContent = !arq ? 'Sem foto na ficha: vai só a mensagem' : celular ? 'Toque e escolha o WhatsApp e a pessoa' : 'A foto é copiada e o WhatsApp abre na conversa';
   };
   busca.then(pronto, () => pronto(null));
@@ -574,13 +577,24 @@ async function enviarParabens(r) {
       catch (err) { if (err.name !== 'AbortError') aviso('Não consegui abrir o Compartilhar: ' + err.message, true); }
       return;
     }
-    let copiou = false;
-    if (!celular) try { await navigator.clipboard.write([new ClipboardItem({'image/png': await paraPng(arq)})]); copiou = true; } catch {}
+    const copiar = async () => { try { await navigator.clipboard.write([new ClipboardItem({'image/png': await paraPng(arq)})]); return true; } catch { return false; } };
+    const copiou = !celular && await copiar();
     if (!copiou) baixar(arq, arq.name);
-    abrirConversa(); fecharFolha();
-    aviso(copiou ? 'Foto copiada! Na conversa do WhatsApp, cole com Ctrl+V: ela vai com a mensagem como legenda.'
-                 : celular ? 'A foto foi salva no celular. Na conversa do WhatsApp, toque no clipe 📎, escolha a foto e envie junto com a mensagem.'
-                 : 'A foto foi baixada. Anexe ela na conversa do WhatsApp e envie junto com a mensagem.');
+    abrirConversa();
+    if (celular) { fecharFolha(); aviso('A foto foi salva no celular. Na conversa do WhatsApp, toque no clipe 📎, escolha a foto e envie junto com a mensagem.'); return; }
+    // computador: o link do WhatsApp só leva texto; a foto vai colando (Ctrl+V). Deixa o passo a passo na tela.
+    const mac = /Mac/.test(navigator.platform);
+    abrirFolha(cabFolha('Falta só colar a foto', 'O WhatsApp abriu na conversa com a mensagem escrita.')
+      + `<ol class="pb-passos"><li>${copiou ? '✅ A foto já está <b>copiada</b>.' : '✅ A foto foi <b>baixada</b> no computador.'}</li>
+        <li>No WhatsApp, clique na caixa de mensagem e aperte <b>${copiou ? (mac ? 'Cmd+V' : 'Ctrl+V') : 'o clipe 📎 > Fotos e vídeos'}</b>${copiou ? '' : ' e escolha a foto baixada'}.</li>
+        <li>A foto aparece com a mensagem como legenda. É só apertar <b>Enviar</b>.</li></ol>
+      <div class="esc-folha-rodape"><button type="button" class="pilula claro peq" id="pb-copiar-de-novo">Copiar a foto de novo</button><button type="button" class="pilula peq" data-fechar>Pronto</button></div>`);
+    $('#pb-copiar-de-novo').addEventListener('click', async () => aviso(await copiar() ? 'Foto copiada de novo.' : 'Não consegui copiar. Use o clipe 📎 do WhatsApp.', true));
+  });
+  $('#pb-share')?.addEventListener('click', async () => {
+    const msg = $('#pb-msg').value.trim() || mensagemParabens(r);
+    try { await navigator.share({files: [arq], text: msg}); fecharFolha(); }
+    catch (err) { if (err.name !== 'AbortError') aviso('O Compartilhar não abriu aqui. Use “Copiar a foto e abrir a conversa”.', true); }
   });
 }
 function atualizarTudo() { desenharAvisos(); desenharTopo(); desenharNumeros(); desenharAniversariantes(); desenharUltimos(); desenharBuscaRapida(); desenharLista(); desenharAgenda(); desenharProximos(); }
