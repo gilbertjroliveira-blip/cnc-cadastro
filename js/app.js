@@ -1,6 +1,7 @@
 (() => {
 const CHAVE_DADOS = 'cnc-membros-v1';
-const CHAVE_SESSAO = 'cnc-sessao';
+const CHAVE_SESSAO = 'cnc-sessao', CHAVE_LEMBRAR = 'cnc-lembrar';
+try { if (!sessionStorage.getItem(CHAVE_SESSAO) && localStorage.getItem(CHAVE_LEMBRAR)) sessionStorage.setItem(CHAVE_SESSAO, localStorage.getItem(CHAVE_LEMBRAR)); } catch {}
 const CHAVE_VISTA = 'cnc-vista';
 let planilhaSemFoto = false, planilhaSemServindo = false;   // tela aberta, para voltar a ela ao atualizar a página
 const NUVEM = !!ENDERECO_PLANILHA;
@@ -96,9 +97,12 @@ $('#form-login').addEventListener('submit', async e => {
   if (!usuario || !senha) { $('#login-erro').textContent = 'Preencha o usuário e a senha.'; return; }
   sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify({usuario, senha}));
   sessionStorage.removeItem(CHAVE_VISTA);
+  // "Manter conectado neste aparelho": guarda o login para o app abrir já entrando (ex.: tablet da recepção)
+  try { if ($('#login-lembrar').checked && $('#login-lembrar').offsetParent) localStorage.setItem(CHAVE_LEMBRAR, JSON.stringify({usuario, senha})); else localStorage.removeItem(CHAVE_LEMBRAR); } catch {}
   await abrirApp($('#btn-entrar'));
 });
 $('#btn-sair').addEventListener('click', () => {
+  try { localStorage.removeItem(CHAVE_LEMBRAR); } catch {}
   sessionStorage.removeItem(CHAVE_SESSAO);
   sessionStorage.removeItem(CHAVE_VISTA);
   location.hash = ''; location.reload();
@@ -120,6 +124,7 @@ async function abrirApp(btn) {
     if (btn) carregando(btn, false);
     if (espera) espera.remove();
     sessionStorage.removeItem(CHAVE_SESSAO);
+    if (etapa === 'entrar') try { localStorage.removeItem(CHAVE_LEMBRAR); } catch {} // senha trocada ou acesso bloqueado
     document.documentElement.classList.remove('logado');
     $('#tela-login').style.display = ''; $('#tela-app').style.display = 'none';
     $('#login-erro').textContent = etapa === 'entrar' ? err.message : 'Não consegui abrir a planilha: ' + err.message;
@@ -3056,7 +3061,8 @@ eqForm.addEventListener('submit', async e => {
   try {
     const salvo = (await chamar('equipeSalvar', {acesso})).acesso;
     const i = eq.acessos.findIndex(a => a.id === salvo.id); i >= 0 ? eq.acessos[i] = salvo : eq.acessos.push(salvo);
-    if (salvo.usuario === sessao()?.usuario || eq.editando?.usuario === sessao()?.usuario) { const s = sessao(); s.usuario = salvo.usuario; s.senha = salvo.senha; s.nome = salvo.nome; sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); }
+    if (salvo.usuario === sessao()?.usuario || eq.editando?.usuario === sessao()?.usuario) { const s = sessao(); s.usuario = salvo.usuario; s.senha = salvo.senha; s.nome = salvo.nome; sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(s));
+      try { if (localStorage.getItem(CHAVE_LEMBRAR)) localStorage.setItem(CHAVE_LEMBRAR, JSON.stringify({usuario: s.usuario, senha: s.senha})); } catch {} }
     fecharAcesso(); eq.historico = null; desenharEquipe();
     aviso(eq.editando ? 'Acesso atualizado!' : `Acesso ${salvo.compartilhado === 'Sim' ? '"' + salvo.nome + '"' : 'de ' + primeiroNome(salvo.nome)} criado! Para mandar a senha no WhatsApp, abra o acesso (✎).`);
   } catch (err) { aviso('Não foi possível salvar: ' + err.message, true); }

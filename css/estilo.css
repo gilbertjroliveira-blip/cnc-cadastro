@@ -1529,3 +1529,11 @@ button.esc-barra:hover{background:rgba(29,78,186,.08)}
 @media (max-width:640px){.topo-boasvindas{font-size:18px}}
 .topo-boasvindas{font-size:clamp(20px,2.4vw,27px);line-height:1.25;margin:-2px 0 12px}
 @media (max-width:640px){.topo-boasvindas{font-size:20px}}
+/* login: manter conectado */
+.lembrar{display:flex;align-items:center;gap:10px;margin:4px 0 14px;cursor:pointer;font:700 13.5px Montserrat,sans-serif;color:var(--marinho);line-height:1.35}
+.lembrar input{width:20px;height:20px;flex:none;accent-color:var(--azul)}
+.lembrar small{display:block;font-weight:600;color:var(--suave);font-size:12px}
+.link-app{display:block;margin-top:12px;text-align:center;font:800 13px Montserrat,sans-serif;color:var(--azul);text-decoration:none}
+@media (display-mode:standalone){.link-app{display:none}}
+/* computador (mouse): a tela de login fica exatamente como antes; "manter conectado" e "instalar" só em celular e tablet */
+@media (hover:hover) and (pointer:fine){.lembrar,.link-app{display:none}}

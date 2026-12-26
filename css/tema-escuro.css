@@ -447,3 +447,5 @@ html[data-tema=escuro] .tp-item.proximo{border-color:rgba(142,177,219,.9);backgr
 html[data-tema=escuro] .tp-prox-selo{background:#8EB1DB;color:#0A1430}
 html[data-tema=escuro] .pb-dica{background:#2C210D;color:#FFC570}
 html[data-tema=escuro] .pb-passos{color:#DEDED2}
+html[data-tema=escuro] .lembrar{color:#DEDED2}
+html[data-tema=escuro] .link-app{color:#8EB1DB}

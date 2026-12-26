@@ -7,15 +7,22 @@
 <meta name="theme-color" content="#0E1F4D">
 <title>CNC Church | Cadastro de Membros</title>
 <link rel="icon" type="image/png" href="img/logo-cnc.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CNC Church">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=20261224f">
-<link rel="stylesheet" href="css/tema-escuro.css?v=20261224f">
+<link rel="stylesheet" href="css/estilo.css?v=20261226a">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261226a">
 <script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
 try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
-try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classList.add('logado'); } catch (e) {}</script>
+try { if (!sessionStorage.getItem('cnc-sessao') && localStorage.getItem('cnc-lembrar')) sessionStorage.setItem('cnc-sessao', localStorage.getItem('cnc-lembrar'));
+  if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classList.add('logado'); } catch (e) {}</script>
 </head>
 <body>
 <button type="button" class="tema-btn" id="tema-btn" title="Trocar para o tema escuro" aria-label="Trocar tema claro ou escuro">
@@ -51,9 +58,11 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
       <div class="corpo"><label class="rotulo" for="login-senha">Senha</label>
         <input type="password" id="login-senha" autocomplete="current-password" required></div>
     </div>
+    <label class="lembrar"><input type="checkbox" id="login-lembrar"><span>Manter conectado neste aparelho <small>(ex.: tablet da recepção)</small></span></label>
     <button class="pilula" type="submit" id="btn-entrar">Entrar</button>
     <div class="erro" id="login-erro" role="alert"></div>
     <button type="button" class="link-senha" id="btn-esqueci">Esqueci minha senha</button>
+    <a class="link-app" id="link-app" href="instalar.html">📲 Instalar como aplicativo</a>
   </form>
 </section>
 
@@ -586,7 +595,9 @@ try { if (sessionStorage.getItem('cnc-sessao')) document.documentElement.classLi
 <div class="toast" id="toast" role="status"></div>
 <div id="impressao" aria-hidden="true"></div>
 
-<script src="js/config.js?v=20261224f"></script>
-<script src="js/app.js?v=20261224f"></script>
+<script src="js/config.js?v=20261226a"></script>
+<script src="js/app.js?v=20261226a"></script>
+<script>/* app instalável: deixa abrir rápido como aplicativo */
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>
 </html>
