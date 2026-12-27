@@ -1,6 +1,6 @@
 /* App da CNC Church: abre rápido e sempre busca a versão nova primeiro.
    Só guarda os arquivos do próprio site (nunca os dados da planilha). */
-const CACHE = 'cnc-app-1';
+const CACHE = 'cnc-app-2';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'img/logo-cnc.png', 'img/app/icone-192.png']).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
