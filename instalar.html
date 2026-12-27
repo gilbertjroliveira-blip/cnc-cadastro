@@ -69,6 +69,19 @@ footer a{color:inherit}
     <p class="dica">No computador, o botão de instalar fica no canto direito da barra de endereço (ícone de um monitor com seta).</p>
   </section>
 
+  <!-- Samsung (navegador Samsung Internet) -->
+  <section class="card" id="v-samsung" hidden>
+    <img class="ic" src="img/app/icone-redondo-512.png?v=raios" alt="">
+    <h1>No celular Samsung</h1>
+    <p>No navegador da Samsung (Samsung Internet):</p>
+    <ol class="passos">
+      <li><b>1</b><div>Toque no <em>☰ menu</em> (três risquinhos, no canto de baixo)</div></li>
+      <li><b>2</b><div>Toque em <em>Adicionar página a</em></div></li>
+      <li><b>3</b><div>Escolha <em>Tela de início</em> e confirme em <em>Adicionar</em>. O ícone aparece na tela.</div></li>
+    </ol>
+    <p class="dica">Se aparecer um ícone de <b>⬇ instalar</b> na barra de endereço, pode tocar nele também.</p>
+  </section>
+
   <!-- iPhone / iPad -->
   <section class="card" id="v-ios" hidden>
     <img class="ic" src="img/app/icone-redondo-512.png?v=raios" alt="">
@@ -95,16 +108,16 @@ footer a{color:inherit}
 <footer>CNC Church · Conectados no céu</footer>
 <script>
 (() => {
-  const $ = s => document.querySelector(s), ver = id => ['#v-botao', '#v-menu', '#v-ios', '#v-pronto'].forEach(x => $(x).hidden = x !== id);
+  const $ = s => document.querySelector(s), ver = id => ['#v-botao', '#v-menu', '#v-samsung', '#v-ios', '#v-pronto'].forEach(x => $(x).hidden = x !== id);
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  let pedido = null;
+  let pedido = null; const samsung = /SamsungBrowser/.test(ua);
   if (instalado) { ver('#v-pronto'); $('#pronto-tit').textContent = 'Você já está no app!'; }
   else if (ios) { ver('#v-ios'); $('#ios-outro').hidden = !/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV|WhatsApp/.test(ua); }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedido = e; if (!instalado && !ios) ver('#v-botao'); });
   addEventListener('appinstalled', () => ver('#v-pronto'));
   $('#btn-instalar').addEventListener('click', async () => {
-    if (!pedido) { ver('#v-menu'); return; }
+    if (!pedido) { ver(samsung ? '#v-samsung' : '#v-menu'); return; }
     pedido.prompt(); const r = await pedido.userChoice; pedido = null;
     if (r.outcome === 'accepted') ver('#v-pronto');
   });
