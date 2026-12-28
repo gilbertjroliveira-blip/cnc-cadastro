@@ -520,8 +520,16 @@ function mostrarAvisos() {
   if ($('#avisos').children.length) agendarSumir();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#avisos').classList.contains('escondido')) mostrarAvisos(); });
-function mensagemParabens(r) {
-  return `Olá, ${(r.nome || '').trim().split(/\s+/)[0]}! A família CNC Church deseja a você um feliz aniversário! Que Deus abençoe muito a sua vida.`;
+function mensagemParabens(r) { // texto oficial da CNC (pode ser editado na janela antes de enviar)
+  return `Hoje celebramos com alegria a sua vida! 🎉🩵
+
+Que Deus continue conduzindo seus passos, fortalecendo sua fé e derramando sobre você graça, sabedoria e muitas bênçãos. Que este novo ciclo seja marcado pela presença do Senhor, por crescimento espiritual, novas experiências com Ele e pelo cumprimento dos propósitos que preparou para sua vida.
+
+Que sua vida transborde da presença de Deus, que seu coração transborde de fé e gratidão e que, por onde você passar, seja instrumento para transbordar o amor de Cristo na vida de outras pessoas.
+
+Que nunca faltem motivos para agradecer, fé para prosseguir e um coração disposto a viver tudo aquilo que Deus tem para você!
+
+Nós, da CNC, desejamos a você um lindo, feliz e abençoado aniversário. 🩵`;
 }
 function dataUrlParaArquivo(dataUrl, nome) {
   const [cab, b64] = dataUrl.split(',');
