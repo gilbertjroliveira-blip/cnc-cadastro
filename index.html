@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=20261228a">
-<link rel="stylesheet" href="css/tema-escuro.css?v=20261228a">
+<link rel="stylesheet" href="css/estilo.css?v=20261231a">
+<link rel="stylesheet" href="css/tema-escuro.css?v=20261231a">
 <script>/* tema escolhido (claro ou escuro) antes de desenhar a página, para não piscar */
 try { if (localStorage.getItem('cnc-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (e) {}</script>
 <script>/* já logado nesta aba: não mostra a tela de login enquanto carrega */
@@ -354,6 +354,8 @@ try { if (!sessionStorage.getItem('cnc-sessao') && localStorage.getItem('cnc-lem
             <div id="ag-lista"></div>
           </div>
           <div id="ag-painel-escala" hidden>
+            <div class="esc-pilulas esc-grupos" id="esc-grupos" role="tablist" hidden></div>
+            <p class="esc-grupo-dica" id="esc-grupo-dica" hidden></p>
             <div class="esc-cab">
               <div class="esc-mes">
                 <button type="button" class="esc-nav" data-esc-mes="-1" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -378,6 +380,7 @@ try { if (!sessionStorage.getItem('cnc-sessao') && localStorage.getItem('cnc-lem
               <span><span class="esc-p mini trava"><span class="esc-nome">Nome</span></span> travado: o aleatório não muda</span>
               <span><span class="esc-p mini alerta"><span class="esc-nome">Nome</span></span> fora do dia da restrição</span>
               <span><span class="esc-p mini falta"><span class="esc-nome">Nome</span></span> faltou</span>
+              <span><span class="esc-p mini conflito"><span class="esc-nome">⚠ Nome</span></span> já está em outra escala no mesmo dia</span>
               <span>Clique na data para editar ou publicar só aquele dia</span>
             </div>
             <div class="esc-carga" id="esc-carga" hidden></div>
@@ -595,8 +598,8 @@ try { if (!sessionStorage.getItem('cnc-sessao') && localStorage.getItem('cnc-lem
 <div class="toast" id="toast" role="status"></div>
 <div id="impressao" aria-hidden="true"></div>
 
-<script src="js/config.js?v=20261228a"></script>
-<script src="js/app.js?v=20261228a"></script>
+<script src="js/config.js?v=20261231a"></script>
+<script src="js/app.js?v=20261231a"></script>
 <script>/* app instalável: deixa abrir rápido como aplicativo */
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>

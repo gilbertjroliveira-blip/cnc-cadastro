@@ -153,13 +153,13 @@ async function abrirApp(btn) {
 
 /* ---------- acessos e permissões ----------
    Quem entra recebe da planilha o que pode fazer. Aqui só escondemos os botões; quem barra de verdade é o script da planilha. */
-const AREAS_PERM = {membros: ['ver', 'editar', 'excluir'], agenda: ['ver', 'editar', 'excluir'], escala: ['ver', 'editar'], midias: ['ver', 'editar', 'excluir'], exportar: ['ver'], sensiveis: ['ver']};
+const AREAS_PERM = {membros: ['ver', 'editar', 'excluir'], agenda: ['ver', 'editar', 'excluir'], escala: ['ver', 'editar'], escmidia: ['ver', 'editar'], escinter: ['ver', 'editar'], midias: ['ver', 'editar', 'excluir'], exportar: ['ver'], sensiveis: ['ver']};
 const TODAS_PERM = Object.entries(AREAS_PERM).flatMap(([a, ns]) => ns.map(n => a + '.' + n));
 const ehAdmin = () => { const s = sessao(); return !NUVEM || !!(s && s.admin); };
 const pode = p => { const s = sessao(); return ehAdmin() || !!(s && (s.permissoes || []).includes(p)); };
 function podeVista(v) {
   return v === 'inicio' || (v === 'ficha' && pode('membros.ver')) || (v === 'lista' && pode('membros.ver'))
-    || (v === 'agenda' && (pode('agenda.ver') || pode('escala.ver'))) || (v === 'midias' && pode('midias.ver')) || (v === 'equipe' && ehAdmin());
+    || (v === 'agenda' && (pode('agenda.ver') || podeVerEscala())) || (v === 'midias' && pode('midias.ver')) || (v === 'equipe' && ehAdmin());
 }
 async function entrar() {
   if (!NUVEM) return;
@@ -174,10 +174,21 @@ function aplicarPermissoes() {
   const h = document.documentElement;
   [...h.classList].filter(c => c.startsWith('sem-') || c === 'nao-admin').forEach(c => h.classList.remove(c));
   TODAS_PERM.forEach(p => { if (!pode(p)) h.classList.add('sem-' + p.replace('.', '-')); });
+  if (podeVerEscala()) h.classList.remove('sem-escala-ver'); // quem vê só a escala da Mídia ou da Intercessão também abre a aba
   if (!ehAdmin()) h.classList.add('nao-admin');
   $$('nav button[data-vista]').forEach(b => { b.hidden = !podeVista(b.dataset.vista) || (b.dataset.vista === 'ficha' && !pode('membros.editar')); });
-  if (!pode('agenda.ver') && pode('escala.ver')) agAba = 'escala';
+  if (!pode('agenda.ver') && podeVerEscala()) agAba = 'escala';
+  if (!podeVerGrupo(escGrupo)) escGrupo = Object.keys(GRUPOS_ESC).find(podeVerGrupo) || 'geral';
 }
+// escalas de cada líder: a geral (todas as funções), a da Mídia e a da Intercessão
+const GRUPOS_ESC = {geral: {nome: 'Geral'}, midia: {nome: 'Mídia', funcs: ['Mídia', 'Projeção'], perm: 'escmidia', titulo: 'MÍDIA'},
+  inter: {nome: 'Intercessão', funcs: ['Intercessão'], perm: 'escinter', titulo: 'INTERCESSÃO'}};
+let escGrupo = 'geral';
+const grupoDaFuncao = f => Object.keys(GRUPOS_ESC).find(g => (GRUPOS_ESC[g].funcs || []).includes(f)) || 'geral';
+const podeVerGrupo = g => pode('escala.ver') || (g !== 'geral' && (pode(GRUPOS_ESC[g].perm + '.ver') || pode(GRUPOS_ESC[g].perm + '.editar')));
+const podeVerEscala = () => Object.keys(GRUPOS_ESC).some(podeVerGrupo);
+const podeEditarGrupo = g => pode('escala.editar') || (g !== 'geral' && pode(GRUPOS_ESC[g].perm + '.editar'));
+const podeEditarF = f => podeEditarGrupo(grupoDaFuncao(f));
 const semPermissao = () => aviso('Você não tem permissão para isso. Fale com o responsável.', true);
 
 /* ---------- navegação ---------- */
@@ -1086,7 +1097,14 @@ const naEscala = c => !c.aniversario && c.naEscala !== 'Não' && (c.naEscala ===
 const funcoesDo = (c, e = lerEscala(c)) => [...FUNCOES, ...(c.tipo === CEIA ? [CEIA] : []),
   ...Object.keys(e).filter(k => !FUNCOES.includes(k) && !(k === CEIA && c.tipo === CEIA))];
 const itensEscala = () => itensDoMes(agAno, agMes).filter(naEscala);
-const chaveMes = () => `${agAno}-${String(agMes + 1).padStart(2, '0')}`;
+const chaveMes = () => `${escGrupo === 'geral' ? '' : escGrupo + '-'}${agAno}-${String(agMes + 1).padStart(2, '0')}`;
+const colunasEsc = () => GRUPOS_ESC[escGrupo].funcs || FUNCOES;
+const funcsDaVista = (c, e) => escGrupo === 'geral' ? funcoesDo(c, e) : colunasEsc();
+const rotCurto = f => f === 'Mídia' ? 'Foto/Vídeo' : f === CEIA ? 'Santa Ceia' : f;
+const nomeEscalaDe = f => { const g = grupoDaFuncao(f); return g === 'geral' ? `${rotCurto(f)} (escala geral)` : GRUPOS_ESC[g].nome === f ? `Escala da ${f}` : `${rotCurto(f)} (Escala da ${GRUPOS_ESC[g].nome})`; };
+// a pessoa já está noutra escala no mesmo dia? (ex.: na Projeção da Mídia e na Intercessão)
+const outrasEscalas = (e, f, x) => Object.entries(e).filter(([f2, l]) => f2 !== f && grupoDaFuncao(f2) !== grupoDaFuncao(f)
+  && pessoasAtivas(l).some(y => chaveP(y) === chaveP(x))).map(([f2]) => f2);
 const nomesDe = l => pessoasAtivas(l).map(nomeDe);
 
 // restrição de dia vinda da ficha do membro ("Recepção: só domingo")
@@ -1103,9 +1121,9 @@ function fazFuncao(r, f) {
   if (k === chaveF(CEIA)) return r.cargo === 'Sim' && !!(r.cargoQual || '').trim();
   return false;
 }
-function cargaDoMes(itens) {
+function cargaDoMes(itens, funcs = null) {
   const m = {};
-  for (const c of itens) if (!cancelado(c)) for (const l of Object.values(lerEscala(c))) for (const x of pessoasAtivas(l)) m[chaveP(x)] = (m[chaveP(x)] || 0) + 1;
+  for (const c of itens) if (!cancelado(c)) for (const [f, l] of Object.entries(lerEscala(c))) if (!funcs || funcs.includes(f)) for (const x of pessoasAtivas(l)) m[chaveP(x)] = (m[chaveP(x)] || 0) + 1;
   return m;
 }
 const escalaTexto = e => {
@@ -1123,18 +1141,26 @@ const FIXOS_PADRAO = [
   {id: 'qui', titulo: 'Culto', tipo: 'Culto', regra: 'semanal', dia: 4, semana: 1, inicio: '', ativo: true},
   {id: 'dom', titulo: 'Culto', tipo: 'Culto', regra: 'semanal', dia: 0, semana: 1, inicio: '', ativo: true},
   {id: 'ceia', titulo: 'Culto de Santa Ceia', tipo: CEIA, regra: 'mensal', dia: 0, semana: 2, inicio: '', ativo: true}];
-const QTD_PADRAO = {'Diácono': 1, 'Recepção': 2, 'Intercessão': 1, 'Ofertório': 1, 'Mídia': 1, 'Projeção': 1, [CEIA]: 2};
-let escCfg = {fixos: null, quantidades: null, pub: {}};
+const QTD_PADRAO = {'Diácono': 1, 'Recepção': 2, 'Intercessão': 1, 'Ofertório': 1, 'Mídia': 1, 'Mídia·dom': 2, 'Projeção': 1, [CEIA]: 2};
+let escCfg = {fixos: null, quantidades: null, pub: {}, qtdG: {}, nota: {}};
 const fixos = () => escCfg.fixos || FIXOS_PADRAO;
-const qtdDe = f => {const q = escCfg.quantidades || {}; return q[f] ?? QTD_PADRAO[f] ?? 1;};
+// quantas pessoas por função; "Mídia·dom" = Foto/Vídeo aos domingos. A escala da Mídia/Intercessão guarda as suas à parte
+const qtdDe = f => { const g = grupoDaFuncao(f.replace('·dom', '')), qg = escCfg.qtdG[g] || {}, q = escCfg.quantidades || {}; return qg[f] ?? q[f] ?? QTD_PADRAO[f] ?? 1; };
+const funcsQtd = () => escGrupo === 'geral' ? [...FUNCOES.flatMap(f => f === 'Mídia' ? [f, 'Mídia·dom'] : [f]), CEIA] : colunasEsc().flatMap(f => f === 'Mídia' ? [f, 'Mídia·dom'] : [f]);
+const rotQtd = f => f === 'Mídia·dom' ? `${rotuloFuncao('Mídia')} aos domingos` : rotuloFuncao(f);
+const qtdNoDia = (qtd, f, c) => dataDe(c.data)?.getDay() === 0 && qtd[f + '·dom'] != null ? qtd[f + '·dom'] : qtd[f] ?? 1;
+const NOTA_PADRAO = {midia: 'Aos domingos, duas pessoas na Foto/Vídeo para melhor divisão e cobertura do culto.', inter: ''};
+const notaDe = g => escCfg.nota[g] ?? NOTA_PADRAO[g] ?? '';
 async function carregarConfigEscala() {
   let regs = [];
   if (NUVEM) { try { regs = (await chamar('colecaoListar', {colecao: 'Escala'})).registros || []; } catch { regs = []; } }
   else { try { regs = JSON.parse(localStorage.getItem(CHAVE_ESC_CFG)) || []; } catch { regs = []; } }
-  escCfg = {fixos: null, quantidades: null, pub: {}};
+  escCfg = {fixos: null, quantidades: null, pub: {}, qtdG: {}, nota: {}};
   for (const r of regs) {
     try {
-      if (r.id === 'fixos') escCfg.fixos = JSON.parse(r.dados);
+      const m = String(r.id).match(/^(midia|inter)-(quantidades|nota)$/);
+      if (m) { if (m[2] === 'nota') escCfg.nota[m[1]] = String(r.dados ?? ''); else escCfg.qtdG[m[1]] = JSON.parse(r.dados); }
+      else if (r.id === 'fixos') escCfg.fixos = JSON.parse(r.dados);
       else if (r.id === 'quantidades') escCfg.quantidades = JSON.parse(r.dados);
       else if (String(r.id).startsWith('pub-')) escCfg.pub[r.id.slice(4)] = r.atualizadoEm || r.publicadoEm;
     } catch {}
@@ -1189,13 +1215,16 @@ async function emLotes(lista, fn, n = 3) {
 }
 
 /* ---------- desenho da escala ---------- */
-function chipPessoa(c, f, x, i) {
+function chipPessoa(c, f, x, i, e = {}, ed = true) {
   const fora = !x.f && foraDoDia(membroDe(x), f, c.data);
-  const cls = x.f ? 'falta' : fora ? 'alerta' : x.t ? 'trava' : '';
-  const dica = x.f ? 'Faltou neste dia' : fora ? `Faz ${f} ${fora}` : x.t ? 'Travado: o aleatório não muda' : 'Clique para trocar ou substituir';
-  return `<span class="esc-p ${cls}" data-i="${i}"><button type="button" class="esc-nome" data-pessoa title="${esc(dica)}">${x.t && !x.f ? ICONE_TRAVA : ''}${fora ? ICONE_ALERTA : ''}${esc(nomeDe(x))}</button><button type="button" class="esc-x" data-tirar aria-label="Tirar ${esc(nomeDe(x))}">&times;</button></span>`;
+  const outras = x.f ? [] : outrasEscalas(e, f, x);
+  const cls = x.f ? 'falta' : fora ? 'alerta' : outras.length ? 'conflito' : x.t ? 'trava' : '';
+  const dica = x.f ? 'Faltou neste dia' : fora ? `Faz ${f} ${fora}` : outras.length ? `Atenção: neste dia já está em ${outras.map(nomeEscalaDe).join(' e ')}`
+    : x.t ? 'Travado: o aleatório não muda' : ed ? 'Clique para trocar ou substituir' : '';
+  return `<span class="esc-p ${cls}" data-i="${i}"><button type="button" class="esc-nome" data-pessoa title="${esc(dica)}">${x.t && !x.f ? ICONE_TRAVA : ''}${fora || outras.length ? ICONE_ALERTA : ''}${esc(nomeDe(x))}</button>${ed ? `<button type="button" class="esc-x" data-tirar aria-label="Tirar ${esc(nomeDe(x))}">&times;</button>` : ''}</span>${
+    outras.length && escGrupo !== 'geral' ? `<small class="esc-conf">⚠ já em ${esc(outras.map(nomeEscalaDe).join(', '))}</small>` : ''}`;
 }
-const rotuloFuncao = f => f === CEIA ? 'Servir a Santa Ceia' : f;
+const rotuloFuncao = f => f === CEIA ? 'Servir a Santa Ceia' : f === 'Mídia' && escGrupo === 'midia' ? 'Foto / Vídeo' : f;
 // cor de cada função: as mesmas das escalas na ficha do membro (Santa Ceia e funções extras ganharam cor própria)
 const COR_FUNC = {c1: ['#DCE7FF', '#1D4EBA'], c2: ['#E3F4EC', '#14724C'], c3: ['#EDE7FA', '#5B3BB5'], c4: ['#FFF2DB', '#9A5B00'], c5: ['#E0F2FE', '#0369A1'],
   c6: ['#FCE7F3', '#BE185D'], c8: ['#FFE4DC', '#C2410C'], c9: ['#FBE3E7', '#A3122A'], c10: ['#DDF5F2', '#0F766E']};
@@ -1206,8 +1235,9 @@ const rotFuncaoHtml = f => `<i class="ag-f fx-${corFuncao(f)}">${esc(rotuloFunca
 const diasDoGrupo = c => c && c.grupo ? agenda.filter(x => x.grupo === c.grupo).sort(ordemAg) : [];
 const diaDoGrupo = c => { const l = diasDoGrupo(c); return l.length > 1 ? `Dia ${l.findIndex(x => x.id === c.id) + 1} de ${l.length}` : ''; };
 function celulaEscala(c, e, f) {
-  return `<div class="esc-cel fx-${corFuncao(f)}" data-item="${esc(c.id || '')}" data-func="${esc(f)}"><span class="esc-rot">${esc(rotuloFuncao(f))}</span><div class="esc-nomes">${
-    (e[f] || []).map((x, i) => chipPessoa(c, f, x, i)).join('')}<button type="button" class="esc-mais" data-mais aria-label="Adicionar em ${esc(f)}" title="Adicionar pessoa">+</button></div></div>`;
+  const ed = podeEditarF(f);
+  return `<div class="esc-cel fx-${corFuncao(f)}${ed ? '' : ' so-ler'}" data-item="${esc(c.id || '')}" data-func="${esc(f)}"><span class="esc-rot">${esc(rotuloFuncao(f))}</span><div class="esc-nomes">${
+    (e[f] || []).map((x, i) => chipPessoa(c, f, x, i, e, ed)).join('')}${ed ? `<button type="button" class="esc-mais" data-mais aria-label="Adicionar em ${esc(rotuloFuncao(f))}" title="Adicionar pessoa (qualquer membro)">+</button>` : ''}</div></div>`;
 }
 function etiquetaDia(c) {
   if (cancelado(c)) return '<span class="esc-tag sem">Não haverá culto</span>';
@@ -1222,8 +1252,8 @@ function linhaEscala(c) {
   const quando = `<button type="button" class="esc-quando" data-esc-dia="${esc(c.id)}" title="Editar este dia"><span class="ag-dia"><b>${d.getDate()}</b><small>${SEMANA[d.getDay()]}</small></span>
     <span class="esc-q"><b>${esc(c.titulo)}</b><small class="${c.inicio || cancelado(c) ? '' : 'sem-hora'}">${esc([horario(c), c.local].filter(Boolean).join(' · ') || 'Horário a definir')}</small>${c.ministrante ? `<small class="esc-min">🎤 ${esc(c.ministrante)}</small>` : ''}${etiquetaDia(c)}</span></button>`;
   if (cancelado(c)) return `<div class="esc-linha sem">${quando}<div class="esc-cancel">Não haverá culto neste dia</div></div>`;
-  const extras = funcoesDo(c, e).filter(f => !FUNCOES.includes(f));
-  return `<div class="esc-linha ${cls}">${quando}${FUNCOES.map(f => celulaEscala(c, e, f)).join('')}${
+  const extras = escGrupo === 'geral' ? funcoesDo(c, e).filter(f => !FUNCOES.includes(f)) : [];
+  return `<div class="esc-linha ${cls}">${quando}${colunasEsc().map(f => celulaEscala(c, e, f)).join('')}${
     extras.map(f => `<div class="esc-extra"><span class="esc-extra-rot">${esc(rotuloFuncao(f))}<small>só neste dia</small></span>${celulaEscala(c, e, f)}</div>`).join('')}</div>`;
 }
 function desenharStatus() {
@@ -1232,27 +1262,39 @@ function desenharStatus() {
   el.className = 'esc-status ' + st; el.textContent = txt;
 }
 function desenharEscala() {
-  const itens = itensEscala();
+  if (!podeVerGrupo(escGrupo)) escGrupo = Object.keys(GRUPOS_ESC).find(podeVerGrupo) || 'geral';
+  const itens = itensEscala(), cols = colunasEsc(), ed = podeEditarGrupo(escGrupo), geral = escGrupo === 'geral';
+  const grupos = Object.keys(GRUPOS_ESC).filter(podeVerGrupo);
+  $('#esc-grupos').hidden = grupos.length < 2;
+  $('#esc-grupos').innerHTML = grupos.map(g => `<button type="button" class="${g === escGrupo ? 'on' : ''}" data-esc-grupo="${g}"><span class="eg-lg">${g === 'geral' ? 'Escala geral' : 'Escala da ' + GRUPOS_ESC[g].nome}</span><span class="eg-ct">${g === 'geral' ? 'Geral' : GRUPOS_ESC[g].nome}</span></button>`).join('');
+  $('#esc-grupo-dica').hidden = geral;
+  $('#esc-grupo-dica').innerHTML = geral ? '' : `<b>Escala da ${GRUPOS_ESC[escGrupo].nome}</b> (${cols.map(rotCurto).join(' e ')}). Pode colocar qualquer membro no <b>+</b>. ${ICONE_ALERTA} avisa quem já está em outra escala no mesmo dia.${ed ? '' : ' <i>Você só pode ver esta escala.</i>'}`;
+  for (const id of ['#esc-montar', '#esc-evento', '#esc-fixos']) $(id).hidden = !geral || !pode('escala.editar');
+  $('#esc-sortear').hidden = $('#esc-limpar').hidden = !ed;
+  $('#esc-publicar').hidden = geral ? !ed : !itens.length;
+  $('#esc-publicar').lastChild.textContent = geral ? 'Publicar mês' : ed ? 'Publicar mês' : 'Baixar imagem';
   $('#esc-mes-nome').textContent = `${MESES[agMes]} ${agAno}`;
   desenharStatus(); indicadorSalvando();
   $('#esc-sortear').disabled = !itens.length;
-  $('#esc-limpar').disabled = !itens.some(c => Object.values(lerEscala(c)).some(l => l.length));
+  $('#esc-limpar').disabled = !itens.some(c => Object.entries(lerEscala(c)).some(([f, l]) => l.length && (geral || cols.includes(f))));
+  $('#ag-escala').style.setProperty('--ncol', cols.length);
+  $('#ag-escala').classList.toggle('esc-grupo', !geral);
   $('#ag-escala').innerHTML = itens.length
-    ? `<div class="esc-cabeca"><span>Culto</span>${FUNCOES.map(f => `<span><i class="fx-${corFuncao(f)}">${f}</i></span>`).join('')}</div>${itens.map(linhaEscala).join('')}`
+    ? `<div class="esc-cabeca"><span>Culto</span>${cols.map(f => `<span><i class="fx-${corFuncao(f)}">${esc(rotuloFuncao(f))}</i></span>`).join('')}</div>${itens.map(linhaEscala).join('')}`
     : `<div class="vazio esc-vazio"><b>Nenhum culto em ${MESES[agMes].toLowerCase()} ainda.</b><br>Clique em <b>Montar mês</b> para criar as quintas, os domingos e a Santa Ceia de uma vez.</div>`;
   $('#esc-legenda').hidden = !itens.length;
   // quantas vezes cada um serve no mês
-  const carga = cargaDoMes(itens);
-  const gente = registros.filter(r => carga[r.id] || [...FUNCOES, CEIA].some(f => fazFuncao(r, f)))
+  const fsCarga = geral ? null : cols, carga = cargaDoMes(itens, fsCarga);
+  const gente = registros.filter(r => carga[r.id] || (fsCarga || [...FUNCOES, CEIA]).some(f => fazFuncao(r, f)))
     .map(r => [nomeCurto(r), carga[r.id] || 0, r.id]);
-  for (const c of itens) for (const l of Object.values(lerEscala(c))) for (const x of pessoasAtivas(l)) if (!x.id && !gente.some(g => g[0] === x.n)) gente.push([x.n, carga[chaveP(x)] || 0, chaveP(x)]);
+  for (const c of itens) for (const [f, l] of Object.entries(lerEscala(c))) if (!fsCarga || fsCarga.includes(f)) for (const x of pessoasAtivas(l)) if (!x.id && !gente.some(g => g[0] === x.n)) gente.push([x.n, carga[chaveP(x)] || 0, chaveP(x)]);
   gente.sort((a, b) => b[1] - a[1] || semAcento(a[0]).localeCompare(semAcento(b[0])));
   const max = Math.max(1, ...gente.map(g => g[1]));
   $('#esc-carga').hidden = !itens.length || !gente.length;
   const quem = escPessoa && gente.find(g => g[2] === escPessoa);
   if (!quem) escPessoa = null;
   $('#esc-carga').innerHTML = quem ? detalhePessoa(quem, itens)
-    : `<h4>Quantas vezes cada um serve em ${MESES[agMes].toLowerCase()}</h4><p>Ajuda a não sobrecarregar ninguém. <b>Clique num nome</b> para ver os dias e as funções.</p><div class="esc-barras">${
+    : `<h4>Quantas vezes cada um serve em ${MESES[agMes].toLowerCase()}${geral ? '' : ' na Escala da ' + GRUPOS_ESC[escGrupo].nome}</h4><p>Ajuda a não sobrecarregar ninguém. <b>Clique num nome</b> para ver os dias e as funções.</p><div class="esc-barras">${
     gente.map(([n, q, k]) => `<button type="button" class="esc-barra" data-esc-pessoa="${esc(k)}" title="Ver os dias de ${esc(n)}"><span>${esc(n)}</span><div><i style="width:${q / max * 100}%"></i></div><b>${q}</b></button>`).join('')}</div>`;
 }
 // detalhe: em quais dias e funções a pessoa está no mês
@@ -1304,23 +1346,29 @@ function abrirSeletor(o) {
   if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#sel-busca')?.focus(), 30);
 }
 function listaSeletor() {
-  const {c, e, func} = sel, carga = cargaDoMes(itensEscala());
+  const {c, e, func} = sel, carga = cargaDoMes(itensEscala(), escGrupo === 'geral' ? null : colunasEsc());
   const ja = new Set(pessoasAtivas(e[func]).map(chaveP));
   const outras = r => Object.entries(e).filter(([f, l]) => f !== func && pessoasAtivas(l).some(x => x.id === r.id)).map(([f]) => f);
   const b = semAcento(sel.busca);
   let pool = b ? registros.filter(r => semAcento(r.nome).includes(b)) : registros.filter(r => sel.todos || fazFuncao(r, func));
-  pool = pool.map(r => ({r, k: carga[r.id] || 0, fora: foraDoDia(r, func, c.data), ja: ja.has(r.id), outras: outras(r), faz: fazFuncao(r, func)}))
-    .sort((a, z) => (a.ja - z.ja) || (!!a.fora - !!z.fora) || (z.faz - a.faz) || a.k - z.k || semAcento(a.r.nome).localeCompare(semAcento(z.r.nome)));
+  pool = pool.map(r => { const o = outras(r); return {r, k: carga[r.id] || 0, fora: foraDoDia(r, func, c.data), ja: ja.has(r.id), outras: o, conf: o.filter(f => grupoDaFuncao(f) !== grupoDaFuncao(func)), faz: fazFuncao(r, func)}; })
+    .sort((a, z) => (a.ja - z.ja) || (!!a.fora - !!z.fora) || (!!a.conf.length - !!z.conf.length) || (z.faz - a.faz) || a.k - z.k || semAcento(a.r.nome).localeCompare(semAcento(z.r.nome)));
   const conf = sel.confirmar && registros.find(r => r.id === sel.confirmar);
-  let html = conf ? `<div class="esc-aviso">${ICONE_ALERTA}<div><b>${esc(nomeCurto(conf))}</b> faz ${esc(func)} <b>${({'só quinta': 'só às quintas', 'só domingo': 'só aos domingos'})[foraDoDia(conf, func, c.data)] || ''}</b>. Este dia é ${DIAS_NOME[dataDe(c.data).getDay()]}.
-    <div class="esc-aviso-bot"><button type="button" class="pilula peq" data-sel-mesmo>Colocar mesmo assim</button><button type="button" class="pilula claro peq" data-sel-voltar>Escolher outra pessoa</button></div></div></div>` : '';
-  html += pool.map(({r, k, fora, ja: j, outras: o, faz}) => {
-    const info = j ? 'já está nesta função' : fora ? `faz ${func} ${fora}` : !faz ? 'não marcou esta escala' : o.length ? `já na ${o.join(', ')}` : `${k}× no mês`;
-    return `<button type="button" class="sel-op ${j || fora ? 'off' : ''}" data-sel="${esc(r.id)}" ${j ? 'disabled' : ''}><span class="sel-av">${avatarHtml(r)}</span><span class="sel-nome">${esc(nomeCurto(r))}<small>${esc((r.nome || '').trim())}</small></span><small class="sel-info ${fora || !faz ? 'ruim' : ''}">${esc(info)}</small></button>`;
+  let html = '';
+  if (conf) {
+    const fora = foraDoDia(conf, func, c.data), cf = outras(conf).filter(f => grupoDaFuncao(f) !== grupoDaFuncao(func));
+    const linhas = [cf.length ? `<b>${esc(nomeCurto(conf))}</b> já está em <b>${esc(cf.map(nomeEscalaDe).join(' e '))}</b> neste dia (${esc(diaCurto(c.data))}).` : '',
+      fora ? `<b>${esc(nomeCurto(conf))}</b> faz ${esc(func)} <b>${({'só quinta': 'só às quintas', 'só domingo': 'só aos domingos'})[fora] || ''}</b>. Este dia é ${DIAS_NOME[dataDe(c.data).getDay()]}.` : ''].filter(Boolean);
+    html = `<div class="esc-aviso">${ICONE_ALERTA}<div>${linhas.join('<br>')}
+    <div class="esc-aviso-bot"><button type="button" class="pilula peq" data-sel-mesmo>Colocar mesmo assim</button><button type="button" class="pilula claro peq" data-sel-voltar>Escolher outra pessoa</button></div></div></div>`;
+  }
+  html += pool.map(({r, k, fora, ja: j, outras: o, conf: cf, faz}) => {
+    const info = j ? 'já está nesta função' : fora ? `faz ${func} ${fora}` : cf.length ? `⚠ já em ${cf.map(nomeEscalaDe).join(', ')}` : !faz ? 'não marcou esta escala' : o.length ? `já na ${o.map(rotCurto).join(', ')}` : `${k}× no mês`;
+    return `<button type="button" class="sel-op ${j || fora ? 'off' : ''}" data-sel="${esc(r.id)}" ${j ? 'disabled' : ''}><span class="sel-av">${avatarHtml(r)}</span><span class="sel-nome">${esc(nomeCurto(r))}<small>${esc((r.nome || '').trim())}</small></span><small class="sel-info ${fora || !faz && !cf.length ? 'ruim' : cf.length ? 'conf' : ''}">${esc(info)}</small></button>`;
   }).join('');
   if (b && !registros.some(r => semAcento(r.nome) === b)) html += `<button type="button" class="sel-op sel-livre" data-sel-livre><span class="sel-av">+</span><span class="sel-nome">Adicionar “${esc(sel.busca.trim())}”<small>quem não tem ficha (ex.: visitante)</small></span></button>`;
-  if (!pool.length && !b) html += `<div class="vazio">Ninguém marcou “${esc(func)}” na ficha ainda.</div>`;
-  if (!b && !sel.todos) html += `<button type="button" class="sel-todos" data-sel-todos>Mostrar todos os membros</button>`;
+  if (!pool.length && !b) html += `<div class="vazio">Ninguém marcou “${esc(rotuloFuncao(func))}” na ficha ainda.</div>`;
+  if (!b && !sel.todos) html += `<button type="button" class="sel-todos" data-sel-todos>+ Mostrar todos os membros</button>`;
   $('#sel-lista').innerHTML = html;
 }
 function colocarPessoa(x) {
@@ -1342,7 +1390,8 @@ folha.addEventListener('click', ev => {
   if (t.closest('[data-sel-livre]')) { const n = sel.busca.trim().replace(/\s+/g, ' '); if (n) colocarPessoa({n}); return; }
   const b = t.closest('[data-sel]'); if (!b || b.disabled) return;
   const r = registros.find(x => x.id === b.dataset.sel); if (!r) return;
-  if (foraDoDia(r, sel.func, sel.c.data)) { sel.confirmar = r.id; listaSeletor(); $('#sel-lista').scrollTop = 0; return; }
+  const conflito = Object.entries(sel.e).some(([f, l]) => f !== sel.func && grupoDaFuncao(f) !== grupoDaFuncao(sel.func) && pessoasAtivas(l).some(x => x.id === r.id));
+  if (foraDoDia(r, sel.func, sel.c.data) || conflito) { sel.confirmar = r.id; listaSeletor(); $('#sel-lista').scrollTop = 0; return; }
   colocarPessoa({id: r.id, n: nomeCurto(r)});
 });
 
@@ -1376,7 +1425,7 @@ function abrirAcoesPessoa(c, e, f, i, aoMudar) {
 /* ---------- cliques na escala do mês ---------- */
 function acaoNaCelula(ev, achar, aoMudarDe) {
   const cel = ev.target.closest('.esc-cel'); if (!cel) return false;
-  if (!pode('escala.editar')) return true;
+  if (!podeEditarF(cel.dataset.func)) return true;
   const {c, e} = achar(cel), f = cel.dataset.func, aoMudar = aoMudarDe(c, e);
   if (!c) return true;
   if (ev.target.closest('[data-mais]')) { abrirSeletor({c, e, func: f, aoMudar}); return true; }
@@ -1393,6 +1442,7 @@ $('#ag-escala').addEventListener('click', ev => {
     (c, e) => () => { gravarEscala(c, e); desenharEscala(); });
 });
 $$('[data-esc-mes]').forEach(b => b.addEventListener('click', () => mudarMes(+b.dataset.escMes)));
+$('#esc-grupos').addEventListener('click', ev => { const b = ev.target.closest('[data-esc-grupo]'); if (!b) return; escGrupo = b.dataset.escGrupo; escPessoa = null; desenharEscala(); });
 $('#esc-evento').addEventListener('click', () => abrirCompromisso({tipoPadrao: 'Evento', naEscala: 'Sim', data: iso(new Date(agAno, agMes, Math.min(Math.max(new Date().getDate(), 1), 28)))}));
 
 /* ---------- montar o mês com os eventos fixos ---------- */
@@ -1435,7 +1485,7 @@ $('#esc-montar').addEventListener('click', () => {
       await emLotes(semHora, c => salvarCompromisso({...c, inicio: horas[c.fixo]}));
       let msg = novos.length ? `${MESES[agMes]} montado: ${plural(novos.length, '1 dia criado', novos.length + ' dias criados')}.` : `${MESES[agMes]} já estava montado.`;
       if (sortear) {
-        const {vagas, mudou} = sortearEscala('vagas', Object.fromEntries([...FUNCOES, CEIA].map(f => [f, qtdDe(f)])));
+        const {vagas, mudou} = sortearEscala('vagas', Object.fromEntries(funcsQtd().map(f => [f, qtdDe(f)])));
         msg += mudou ? ` Escala sorteada!${vagas ? ` ${plural(vagas, '1 vaga ficou', vagas + ' vagas ficaram')} sem ninguém.` : ''}` : ' As vagas já estavam preenchidas.';
       }
       fecharFolha(); desenharAgenda(); desenharProximos(); aviso(msg);
@@ -1447,16 +1497,17 @@ $('#esc-montar').addEventListener('click', () => {
 function sortearEscala(modo, qtd) {
   const itens = itensEscala().filter(c => !cancelado(c)).sort(ordemAg);
   const es = itens.map(c => [c, lerEscala(c), c.escala || '']);
-  if (modo === 'refazer') for (const [, e] of es) for (const f of Object.keys(e)) e[f] = e[f].filter(x => x.t && !x.f);
+  const minhas = (c, e) => funcsDaVista(c, e).filter(podeEditarF);
+  if (modo === 'refazer') for (const [c, e] of es) for (const f of minhas(c, e)) if (e[f]) e[f] = e[f].filter(x => x.t && !x.f);
   const carga = {};
   for (const [, e] of es) for (const l of Object.values(e)) for (const x of pessoasAtivas(l)) carga[chaveP(x)] = (carga[chaveP(x)] || 0) + 1;
   let vagas = 0, mudou = 0;
   for (const [c, e, antes] of es) {
     const noDia = {};
     for (const l of Object.values(e)) for (const x of pessoasAtivas(l)) noDia[chaveP(x)] = (noDia[chaveP(x)] || 0) + 1;
-    for (const f of funcoesDo(c, e)) {
+    for (const f of minhas(c, e)) {
       const l = (e[f] ||= []);
-      let falta = (qtd[f] ?? 1) - pessoasAtivas(l).length;
+      let falta = qtdNoDia(qtd, f, c) - pessoasAtivas(l).length;
       while (falta > 0) {
         const cands = registros.filter(r => fazFuncao(r, f) && !foraDoDia(r, f, c.data) && !l.some(x => x.id === r.id));
         if (!cands.length) { vagas += falta; break; }
@@ -1471,17 +1522,17 @@ function sortearEscala(modo, qtd) {
   return {vagas, mudou};
 }
 $('#esc-sortear').addEventListener('click', () => {
-  const qtd = Object.fromEntries([...FUNCOES, CEIA].map(f => [f, qtdDe(f)]));
+  const qtd = Object.fromEntries(funcsQtd().map(f => [f, qtdDe(f)]));
   let modo = 'vagas';
   const desenhar = () => {
     folha.querySelector('#al-corpo').innerHTML = `
       <span class="fc-rot">O que sortear</span>
       <div class="esc-pilulas">${[['vagas', 'Só as vagas'], ['refazer', 'Refazer o mês (menos os travados)']].map(([v, t]) => `<button type="button" class="${modo === v ? 'on' : ''}" data-modo="${v}">${t}</button>`).join('')}</div>
       <span class="fc-rot">Quantas pessoas por escala</span>
-      <div class="esc-qtds">${[...FUNCOES, CEIA].map(f => `<div class="esc-qtd"><span>${esc(rotuloFuncao(f))}</span><div><button type="button" data-qtd="${esc(f)}" data-d="-1" aria-label="Menos">−</button><b>${qtd[f]}</b><button type="button" data-qtd="${esc(f)}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')}</div>
-      <ul class="esc-regras"><li>Só quem marcou a escala na ficha (diácono e Santa Ceia também pelo cargo)</li><li>Respeita “só quinta” e “só domingo”</li><li>Divide por igual entre todos</li><li>Não mexe nos travados</li><li>Evita a mesma pessoa em muitas funções no mesmo dia</li></ul>`;
+      <div class="esc-qtds">${funcsQtd().map(f => `<div class="esc-qtd"><span>${esc(rotQtd(f))}</span><div><button type="button" data-qtd="${esc(f)}" data-d="-1" aria-label="Menos">−</button><b>${qtd[f]}</b><button type="button" data-qtd="${esc(f)}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')}</div>
+      <ul class="esc-regras"><li>Só quem marcou a escala na ficha${escGrupo === 'geral' ? ' (diácono e Santa Ceia também pelo cargo)' : '; outros membros você coloca no <b>+</b>'}</li>${escGrupo === 'geral' ? '' : `<li>Só mexe na Escala da ${GRUPOS_ESC[escGrupo].nome}</li>`}<li>Respeita “só quinta” e “só domingo”</li><li>Divide por igual entre todos</li><li>Não mexe nos travados</li><li>Evita a mesma pessoa em muitas funções no mesmo dia</li></ul>`;
   };
-  abrirFolha(cabFolha('Gerar aleatório', `Sorteia as pessoas de ${MESES[agMes].toLowerCase()} seguindo as regras abaixo. Depois você pode trocar quem quiser.`)
+  abrirFolha(cabFolha('Gerar aleatório', `Sorteia as pessoas ${escGrupo === 'geral' ? '' : `da Escala da ${GRUPOS_ESC[escGrupo].nome} `}de ${MESES[agMes].toLowerCase()} seguindo as regras abaixo. Depois você pode trocar quem quiser.`)
     + `<div id="al-corpo"></div><div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="button" class="pilula peq esc-sorte" id="al-ir">Sortear agora</button></div>`);
   desenhar();
   folha.querySelector('#al-corpo').addEventListener('click', ev => {
@@ -1490,8 +1541,12 @@ $('#esc-sortear').addEventListener('click', () => {
   });
   $('#al-ir').addEventListener('click', () => {
     if (modo === 'refazer' && !confirm('Refazer o mês inteiro? Só os nomes travados ficam como estão.')) return;
-    const mudouQtd = JSON.stringify(qtd) !== JSON.stringify(Object.fromEntries([...FUNCOES, CEIA].map(f => [f, qtdDe(f)])));
-    if (mudouQtd) { escCfg.quantidades = {...qtd}; salvarConfigEscala({id: 'quantidades', dados: JSON.stringify(qtd)}).catch(err => aviso('Não salvei as quantidades: ' + err.message, true)); }
+    const mudouQtd = JSON.stringify(qtd) !== JSON.stringify(Object.fromEntries(funcsQtd().map(f => [f, qtdDe(f)])));
+    if (mudouQtd) {
+      const g = escGrupo, id = g === 'geral' ? 'quantidades' : g + '-quantidades', novo = g === 'geral' ? {...(escCfg.quantidades || {}), ...qtd} : {...qtd};
+      if (g === 'geral') escCfg.quantidades = novo; else escCfg.qtdG[g] = novo;
+      salvarConfigEscala({id, dados: JSON.stringify(novo)}).catch(err => aviso('Não salvei as quantidades: ' + err.message, true));
+    }
     const {vagas, mudou} = sortearEscala(modo, qtd);
     fecharFolha(); desenharAgenda();
     aviso(mudou ? `Escala sorteada!${vagas ? ` ${plural(vagas, '1 vaga ficou', vagas + ' vagas ficaram')} sem ninguém: faltam pessoas nessas escalas.` : ''}` : 'Nada para sortear: as vagas já estão preenchidas.');
@@ -1503,16 +1558,16 @@ function limparEscala(manterTravados) {
   let tirados = 0;
   for (const c of itensEscala()) {
     const e = lerEscala(c), antes = c.escala || '';
-    for (const f of Object.keys(e)) { const fica = manterTravados ? e[f].filter(x => x.t) : []; tirados += e[f].length - fica.length; e[f] = fica; }
+    for (const f of Object.keys(e).filter(f => escGrupo === 'geral' || colunasEsc().includes(f))) { const fica = manterTravados ? e[f].filter(x => x.t) : []; tirados += e[f].length - fica.length; e[f] = fica; }
     if (escalaTexto(e) !== antes) gravarEscala(c, e);
   }
   return tirados;
 }
 $('#esc-limpar').addEventListener('click', () => {
   let total = 0, travados = 0;
-  for (const c of itensEscala()) for (const l of Object.values(lerEscala(c))) { total += l.length; travados += l.filter(x => x.t).length; }
+  for (const c of itensEscala()) for (const [f, l] of Object.entries(lerEscala(c))) if (escGrupo === 'geral' || colunasEsc().includes(f)) { total += l.length; travados += l.filter(x => x.t).length; }
   if (!total) { aviso('A escala deste mês já está vazia.'); return; }
-  abrirFolha(cabFolha('Limpar escala', `Tira ${plural(total, 'o nome', 'os ' + total + ' nomes')} de ${MESES[agMes].toLowerCase()}. Os dias e eventos continuam; depois você clica em <b>Gerar aleatório</b> ou coloca à mão.`)
+  abrirFolha(cabFolha('Limpar escala', `Tira ${plural(total, 'o nome', 'os ' + total + ' nomes')} ${escGrupo === 'geral' ? '' : `da Escala da ${GRUPOS_ESC[escGrupo].nome} `}de ${MESES[agMes].toLowerCase()}. Os dias e eventos continuam; depois você clica em <b>Gerar aleatório</b> ou coloca à mão.`)
     + (travados ? `<label class="esc-marca"><input type="checkbox" id="lp-travados"> Manter ${plural(travados, 'o nome travado', 'os ' + travados + ' nomes travados')} 🔒</label>` : '')
     + `<div class="esc-folha-rodape"><button type="button" class="pilula claro peq" data-fechar>Cancelar</button><button type="button" class="pilula peq esc-perigo" id="lp-ir">Limpar escala do mês</button></div>`);
   $('#lp-ir').addEventListener('click', () => {
@@ -1587,7 +1642,7 @@ $('#tema-btn').addEventListener('click', () => {
 
 /* ---------- atualização automática do script da planilha ---------- */
 // Quando o script mudar: aumente VERSAO no backend/planilha-google.gs e aqui. O site oferece "Atualizar agora".
-const VERSAO_SCRIPT = 10;
+const VERSAO_SCRIPT = 11;
 let scriptInfo = {};
 async function verificarScript() {
   if (!NUVEM || !ehAdmin()) return;
@@ -1701,7 +1756,33 @@ function bloqueioDia(c, escala) {
     l.map(p => `<b>${dataDe(c.data) ? diaCurto(c.data) : 'Dia'}</b> · ${esc(c.titulo || 'Sem título')}: ${p}`), 'Abra o dia, preencha o que falta e salve. Depois é só enviar de novo.');
   return true;
 }
+function abrirPublicarGrupo() {
+  const g = escGrupo, G = GRUPOS_ESC[g], ed = podeEditarGrupo(g), itens = itensEscala();
+  if (!itens.length || !itens.some(c => G.funcs.some(f => nomesDe(lerEscala(c)[f]).length))) {
+    avisoBloqueio('A escala está vazia', [`Ninguém foi escalado na Escala da ${G.nome} de ${MESES[agMes].toLowerCase()}.`], ed ? 'Clique em <b>Gerar aleatório</b> ou no <b>+</b> de cada dia para colocar as pessoas.' : 'Peça para o líder montar a escala.'); return;
+  }
+  abrirFolha(cabFolha(`Escala da ${G.nome} · ${MESES[agMes]} ${agAno}`, ed ? 'Gera a imagem no modelo da escala. Se mudar algo depois, o site avisa para enviar de novo.' : 'Gera a imagem no modelo da escala.')
+    + `<label class="fc-rot" for="pg-nota">Observação no rodapé da imagem <small>(deixe vazio para não mostrar)</small></label>
+      <textarea id="pg-nota" rows="2" class="pg-nota" ${ed ? '' : 'readonly'}>${esc(notaDe(g))}</textarea>
+      <div class="esc-pub"><button type="button" class="pub-op" data-pub="whats"><span class="pub-ic verde">${ICONE_WHATS}</span><b>Enviar imagem no WhatsApp</b><small>Para o grupo da equipe</small></button>
+      <button type="button" class="pub-op" data-pub="img"><span class="pub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><b>Baixar imagem</b><small>PNG em alta qualidade</small></button>
+      <button type="button" class="pub-op" data-pub="pdf"><span class="pub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></span><b>Baixar PDF</b><small>Para imprimir</small></button></div>`);
+  folha.querySelectorAll('[data-pub]').forEach(b => b.addEventListener('click', async () => {
+    const tipo = b.dataset.pub, nota = $('#pg-nota').value.trim().replace(/\s+/g, ' ');
+    if (ed && nota !== notaDe(g)) { escCfg.nota[g] = nota; salvarConfigEscala({id: g + '-nota', dados: nota}).catch(err => aviso('Não salvei a observação: ' + err.message, true)); }
+    carregando(b, true);
+    try {
+      const blob = await imagemEscalaGrupo(g, nota), nome = `escala-${g === 'midia' ? 'midia' : 'intercessao'}-${semAcento(MESES[agMes])}-${agAno}.png`;
+      if (tipo === 'whats') await compartilharImagem(blob, nome, `Escala da ${G.nome} · ${MESES[agMes].toLowerCase()} de ${agAno} · CNC Church`);
+      else if (tipo === 'img') { baixar(blob, nome); aviso('Imagem baixada.'); }
+      else await salvarArquivo(await pdfDeImagem(blob), nome.replace(/\.png$/, '.pdf'));
+      if (ed) marcarPublicado();
+    } catch (err) { aviso('Não consegui gerar a imagem: ' + err.message, true); }
+    carregando(b, false);
+  }));
+}
 function abrirPublicar(dia) {
+  if (!dia && escGrupo !== 'geral') { abrirPublicarGrupo(); return; }
   if (dia ? bloqueioDia(dia, true) : bloqueioMes()) return;
   const tit = dia ? `${DIAS_NOME[dataDe(dia.data).getDay()].replace('-feira', '')}, ${dataLonga(dataDe(dia.data)).split(', ')[1]}` : `${MESES[agMes]} ${agAno}`;
   abrirFolha(cabFolha(`Publicar ${dia ? 'só este dia' : 'o mês'}`, dia ? `Gera o cartão de <b>${esc(tit)}</b> para avisar no grupo (ex.: uma troca de última hora).`
@@ -1848,6 +1929,107 @@ async function imagemEscala() {
   }
   if (!itens.length) { g.fillStyle = COR.SUAVE; fonte(700, 20); g.fillText('Nenhum culto marcado', L / 2, cartaoY + 130); }
   g.textAlign = 'center'; fonte(700, 17, 1); g.fillStyle = COR.SUAVE; g.fillText('CNC Church  ·  Conectados no céu', L / 2, A - 46);
+  return paraBlob(cv, cortes);
+}
+/* ---------- imagem da Escala da Mídia / da Intercessão (modelo do líder: topo azul com raios de luz, tabela no fundo branco) ---------- */
+const ICONES_ESC = {'Mídia': ['M4 8h3l2-3h6l2 3h3v11H4z', [12, 13, 3.5]], 'Projeção': ['M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 20h8M12 16v4'],
+  'Intercessão': ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z']};
+function iconeEsc(g, f, x, y, tam, cor) {
+  const ic = ICONES_ESC[f]; if (!ic) return 0;
+  g.save(); g.translate(x, y); g.scale(tam / 24, tam / 24); g.strokeStyle = cor; g.lineWidth = 2.3; g.lineCap = g.lineJoin = 'round';
+  g.stroke(new Path2D(ic[0])); if (ic[1]) { g.beginPath(); g.arc(...ic[1], 0, Math.PI * 2); g.stroke(); }
+  g.restore(); return tam;
+}
+const nomesJuntos = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || '';
+async function imagemEscalaGrupo(grupo, nota = notaDe(grupo)) {
+  const itens = itensEscala(), logo = await prepararCanvas(), funcs = GRUPOS_ESC[grupo].funcs;
+  try { await Promise.all(['italic 600 22px', '900 120px'].map(f => document.fonts.load(f + ' Montserrat'))); } catch {}
+  const L = 1080, M = 56, BANDA = 390, TY = 286, CAB = 66, LH = 60, C1 = 150, C2 = 172, cw = (L - M * 2 - C1 - C2) / funcs.length;
+  const tabH = CAB + Math.max(1, itens.length) * LH;
+  const cvT = document.createElement('canvas').getContext('2d');
+  // altura da observação (quebra em linhas)
+  const notaLinhas = []; if (nota) { cvT.font = 'italic 600 22px Montserrat, sans-serif'; let l = ''; for (const w of nota.split(/\s+/)) { const t = l ? l + ' ' + w : w; if (cvT.measureText(t).width > L * .86 - 150 && l) { notaLinhas.push(l); l = w; } else l = t; } if (l) notaLinhas.push(l); }
+  const notaH = nota ? Math.max(86, 34 + notaLinhas.length * 30) : 0;
+  const A = Math.max(1080, TY + tabH + (nota ? 30 + notaH : 0) + 64);
+  const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
+  const g = cv.getContext('2d'), {ret, fonte, caber} = pincel(g);
+  // fundo branco com os círculos do site
+  const fg = g.createRadialGradient(L / 2, A * .48, 40, L / 2, A * .48, L * .8); fg.addColorStop(0, '#FFFFFF'); fg.addColorStop(.55, '#F1F5FD'); fg.addColorStop(1, '#E1E9F8');
+  g.fillStyle = fg; g.fillRect(0, 0, L, A);
+  g.strokeStyle = 'rgba(29,78,186,.13)'; g.lineWidth = 2;
+  for (const cx of [-190, L + 190]) for (let r = 47; r < 460; r += 48) { g.beginPath(); g.arc(cx, A * .58, r, 0, Math.PI * 2); g.stroke(); }
+  // topo azul com raios de luz que somem até a tabela
+  const bg = g.createLinearGradient(0, 0, L, BANDA); bg.addColorStop(0, '#1A3A8F'); bg.addColorStop(.55, COR.MARINHO); bg.addColorStop(1, '#0A1738');
+  g.fillStyle = bg; g.fillRect(0, 0, L, BANDA);
+  { const rc = document.createElement('canvas'); rc.width = L; rc.height = BANDA; const r = rc.getContext('2d'), cx = 150, cy = 150;
+    r.fillStyle = 'rgba(140,175,255,.22)';
+    for (let a = 0; a < 360; a += 10) { const a1 = a * Math.PI / 180, a2 = (a + 3.2) * Math.PI / 180; r.beginPath(); r.moveTo(cx, cy); r.lineTo(cx + Math.cos(a1) * 2000, cy + Math.sin(a1) * 2000); r.lineTo(cx + Math.cos(a2) * 2000, cy + Math.sin(a2) * 2000); r.closePath(); r.fill(); }
+    const luz = r.createRadialGradient(cx, cy, 0, cx, cy, 520); luz.addColorStop(0, 'rgba(120,165,255,.45)'); luz.addColorStop(1, 'rgba(120,165,255,0)'); r.fillStyle = luz; r.fillRect(0, 0, L, BANDA);
+    r.globalCompositeOperation = 'destination-in'; const fade = r.createLinearGradient(0, 0, 0, BANDA); fade.addColorStop(0, '#000'); fade.addColorStop(.6, 'rgba(0,0,0,.85)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+    r.fillStyle = fade; r.fillRect(0, 0, L, BANDA); g.drawImage(rc, 0, 0); }
+  // logo branco + título
+  let xt = M;
+  if (logo) { const h = 104, w = Math.round(logo.naturalWidth / logo.naturalHeight * h);
+    const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d');
+    g2.drawImage(logo, 0, 0, w, h); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#fff'; g2.fillRect(0, 0, w, h);
+    g.drawImage(c2, M, 112); xt = M + w + 30; }
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  fonte(800, 18, 5); g.fillStyle = '#9DB8EE'; g.fillText(`${MESES[agMes].toUpperCase()} · ${agAno}`, xt + 4, 64);
+  let t1 = 84; fonte(900, t1); while (g.measureText('ESCALA DA').width > L - M - xt && t1 > 40) fonte(900, --t1);
+  g.fillStyle = '#fff'; g.fillText('ESCALA DA', xt, 64 + 14 + t1 * .78);
+  const tit = GRUPOS_ESC[grupo].titulo; let t2 = 124; fonte(900, t2); while (g.measureText(tit).width > L - M - xt && t2 > 40) fonte(900, --t2);
+  const yb = 64 + 14 + t1 * .78 + 10 + t2 * .74, tg = g.createLinearGradient(0, yb - t2 * .74, 0, yb); tg.addColorStop(0, '#B9D2FF'); tg.addColorStop(.55, '#5B92FF'); tg.addColorStop(1, '#2B6BFF');
+  g.fillStyle = tg; g.fillText(tit, xt - 3, yb);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  // tabela
+  const X = M, W = L - M * 2;
+  g.save(); g.shadowColor = 'rgba(14,31,77,.35)'; g.shadowBlur = 50; g.shadowOffsetY = 22; ret(X, TY, W, tabH, 26); g.fillStyle = '#fff'; g.fill(); g.restore();
+  g.save(); ret(X, TY, W, tabH, 26); g.clip();
+  g.fillStyle = COR.MARINHO; g.fillRect(X, TY, W, CAB);
+  funcs.forEach((f, i) => { g.fillStyle = COR_FUNC[corFuncao(f)][1]; g.fillRect(X + C1 + C2 + cw * i, TY, cw, CAB); });
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#fff';
+  fonte(800, 22, 1); g.fillText('DATA', X + C1 / 2, TY + CAB / 2); g.fillText('DIA', X + C1 + C2 / 2, TY + CAB / 2);
+  funcs.forEach((f, i) => {
+    const rot = (f === 'Mídia' ? 'FOTO / VÍDEO' : f).toUpperCase(); fonte(800, 22, 1);
+    const tw = g.measureText(rot).width, iw = ICONES_ESC[f] ? 30 + 10 : 0, x0 = X + C1 + C2 + cw * i + cw / 2 - (tw + iw) / 2;
+    iconeEsc(g, f, x0, TY + CAB / 2 - 15, 30, '#fff'); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(rot, x0 + iw, TY + CAB / 2); g.textAlign = 'center';
+  });
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  let y = TY + CAB; const cortes = [y];
+  itens.forEach((c, k) => {
+    const d = dataDe(c.data), e = lerEscala(c);
+    g.fillStyle = k % 2 ? '#fff' : '#F6F9FE'; g.fillRect(X, y, W, LH);
+    if (k) { g.fillStyle = '#E3EAF7'; g.fillRect(X, y, W, 1.5); }
+    g.fillStyle = COR.AZUL; fonte(900, 32); g.fillText(`${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`, X + C1 / 2, y + LH / 2 + 1);
+    const especial = c.tipo === CEIA ? 'SANTA CEIA' : !TIPOS_ESCALA.includes(c.tipo) ? (c.titulo || c.tipo || '').toUpperCase() : '';
+    g.fillStyle = '#5A6782'; fonte(700, 20, 1.5); g.fillText(DIAS_NOME[d.getDay()].replace('-feira', '').toUpperCase(), X + C1 + C2 / 2, y + LH / 2 - (especial ? 9 : -1));
+    if (especial) { g.fillStyle = c.tipo === CEIA ? '#A3122A' : '#5B3BB5'; g.fillText(caber(especial, 800, 12, C2 - 20, 9), X + C1 + C2 / 2, y + LH / 2 + 15); }
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    if (cancelado(c)) { g.fillStyle = '#FCEBEC'; g.fillRect(X + C1 + C2, y, cw * funcs.length, LH); g.fillStyle = '#C8323C'; fonte(800, 24); g.fillText('Não haverá culto', X + C1 + C2 + cw * funcs.length / 2, y + LH / 2 + 1); }
+    else funcs.forEach((f, i) => {
+      const nomes = nomesDe(e[f]), x = X + C1 + C2 + cw * i, [fb, ft] = COR_FUNC[corFuncao(f)];
+      if (nomes.length > 1) { g.fillStyle = fb; g.fillRect(x, y + (k ? 1.5 : 0), cw, LH - (k ? 1.5 : 0)); }
+      g.fillStyle = nomes.length ? ft : '#9DABC5';
+      g.fillText(nomes.length ? caber(nomesJuntos(nomes), 800, nomes.length > 1 ? 27 : 30, cw - 24, 14) : '—', x + cw / 2, y + LH / 2 + 1);
+    });
+    g.fillStyle = '#E3EAF7'; for (const xl of [X + C1, X + C1 + C2, ...funcs.slice(1).map((_, i) => X + C1 + C2 + cw * (i + 1))]) g.fillRect(xl - .75, y, 1.5, LH);
+    y += LH; cortes.push(y);
+  });
+  if (!itens.length) { g.fillStyle = COR.SUAVE; fonte(700, 22); g.fillText('Nenhum culto marcado', L / 2, y + LH / 2); y += LH; }
+  g.restore();
+  g.strokeStyle = '#D6E1F6'; g.lineWidth = 2; ret(X, TY, W, tabH, 26); g.stroke();
+  // observação do rodapé (o líder edita)
+  if (nota) {
+    const nw = L * .86, nx = (L - nw) / 2, ny = TY + tabH + 30;
+    g.save(); g.shadowColor = 'rgba(14,31,77,.18)'; g.shadowBlur = 30; g.shadowOffsetY = 12; ret(nx, ny, nw, notaH, 24); g.fillStyle = '#fff'; g.fill(); g.restore();
+    ret(nx, ny, nw, notaH, 24); g.strokeStyle = '#D6E1F6'; g.lineWidth = 2; g.stroke();
+    const corN = COR_FUNC[corFuncao(funcs[0])][1];
+    iconeEsc(g, funcs[0], nx + 34, ny + notaH / 2 - 22, 44, corN);
+    g.fillStyle = COR.AZUL; g.fillRect(nx + 104, ny + 20, 2, notaH - 40);
+    g.fillStyle = COR.MARINHO; g.textAlign = 'left'; g.font = 'italic 600 22px Montserrat, sans-serif';
+    notaLinhas.forEach((l, i) => g.fillText(l, nx + 126, ny + notaH / 2 + (i - (notaLinhas.length - 1) / 2) * 30));
+  }
+  g.fillStyle = COR.MARINHO; g.fillRect(0, A - 12, L, 12);
   return paraBlob(cv, cortes);
 }
 // compromisso com escala: manda a imagem da escala do dia junto com o texto
@@ -2728,14 +2910,16 @@ const PERFIS_EQ = {
   pastor: {nome: 'Pastor (ver tudo)', perm: ['membros.ver', 'agenda.ver', 'escala.ver', 'midias.ver', 'sensiveis.ver']},
   secretaria: {nome: 'Secretaria', perm: ['membros.ver', 'membros.editar', 'membros.excluir', 'agenda.ver', 'agenda.editar', 'escala.ver', 'midias.ver', 'exportar.ver', 'sensiveis.ver']},
   escala: {nome: 'Líder de escala', perm: ['membros.ver', 'agenda.ver', 'escala.ver', 'escala.editar', 'midias.ver']},
+  escmidia: {nome: 'Líder da Mídia', perm: ['agenda.ver', 'escmidia.ver', 'escmidia.editar', 'escinter.ver', 'midias.ver']},
+  escinter: {nome: 'Líder da Intercessão', perm: ['agenda.ver', 'escinter.ver', 'escinter.editar', 'escmidia.ver', 'midias.ver']},
   midia: {nome: 'Mídia', perm: ['agenda.ver', 'escala.ver', 'midias.ver', 'midias.editar', 'midias.excluir']},
   consulta: {nome: 'Só consulta', perm: ['membros.ver', 'agenda.ver', 'escala.ver', 'midias.ver']},
   personalizado: {nome: 'Personalizado', perm: null}
 };
 const LINHAS_EQ = [['membros', 'Membros e fichas', 'nome, nascimento, situação'], ['agenda', 'Agenda', 'compromissos do semestre'],
-  ['escala', 'Escala do mês', 'montar, gerar, publicar'], ['midias', 'Mídias', 'álbuns, fotos, artes'], ['exportar', 'Exportar planilha', 'baixar todas as fichas']];
+  ['escala', 'Escala geral', 'todas as funções: montar, gerar, publicar'], ['escmidia', 'Escala da Mídia', 'foto/vídeo e projeção'], ['escinter', 'Escala da Intercessão', 'intercessores do mês'], ['midias', 'Mídias', 'álbuns, fotos, artes'], ['exportar', 'Exportar planilha', 'baixar todas as fichas']];
 const NIVEIS_EQ = [['ver', 'Ver'], ['editar', 'Criar / editar'], ['excluir', 'Excluir']];
-const NOME_AREA_EQ = {membros: 'Membros', agenda: 'Agenda', escala: 'Escala', midias: 'Mídias', exportar: 'Exportar', equipe: 'Equipe', acesso: 'Entrada', seguranca: 'Segurança'};
+const NOME_AREA_EQ = {membros: 'Membros', agenda: 'Agenda', escala: 'Escala', escmidia: 'Escala da Mídia', escinter: 'Escala da Intercessão', midias: 'Mídias', exportar: 'Exportar', equipe: 'Equipe', acesso: 'Entrada', seguranca: 'Segurança'};
 const CAMPOS_EQ = {nome: 'Nome', nascimento: 'Nascimento', telefone: 'Telefone', estadoCivil: 'Estado civil', igrejaAnterior: 'Igreja anterior', batizado: 'Batizado',
   serviuMinisterio: 'Já serviu', ministerioAnterior: 'Ministério anterior', cargo: 'Cargo', cargoQual: 'Qual cargo', interesseServir: 'Quer servir', interesseQual: 'Onde quer servir',
   situacao: 'Membro da CNC', observacoes: 'Observações', obsTravada: 'Observação travada', foto: 'Foto', servindoCNC: 'Já serve na CNC', servindoQual: 'Onde serve', restricoes: 'Restrições',

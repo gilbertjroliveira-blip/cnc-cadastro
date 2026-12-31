@@ -12,15 +12,15 @@
  * Colunas e linhas que já existem nunca são reordenadas nem apagadas (só a linha que o site manda excluir).
  */
 
-const VERSAO = 10;
+const VERSAO = 11;
 
 /* Acessos: cada pessoa da equipe tem usuário e senha fixos, guardados na aba "Acessos" desta planilha
  * (só quem é dono da planilha vê). O primeiro administrador entra com o usuário abaixo; a senha dele
  * não fica escrita aqui (só a "impressão digital" dela), e na primeira entrada ele vira uma linha da aba. */
 const ADMIN_INICIAL = { usuario: 'gilberto', nome: 'Gilberto', hash: 'fc613b4dfd6736a7bd268c8a0e74ed0d1c04a959f59dd74ef2874983fd443fc9' };
 const PERMISSOES = ['membros.ver', 'membros.editar', 'membros.excluir', 'agenda.ver', 'agenda.editar', 'agenda.excluir',
-  'escala.ver', 'escala.editar', 'midias.ver', 'midias.editar', 'midias.excluir', 'exportar.ver', 'sensiveis.ver'];
-const PERFIS = ['admin', 'pastor', 'secretaria', 'escala', 'midia', 'consulta', 'personalizado'];
+  'escala.ver', 'escala.editar', 'escmidia.ver', 'escmidia.editar', 'escinter.ver', 'escinter.editar', 'midias.ver', 'midias.editar', 'midias.excluir', 'exportar.ver', 'sensiveis.ver'];
+const PERFIS = ['admin', 'pastor', 'secretaria', 'escala', 'escmidia', 'escinter', 'midia', 'consulta', 'personalizado'];
 const CAMPOS_SENSIVEIS = ['telefone', 'observacoes', 'obsTravada'];      // só quem tem "sensiveis.ver" vê
 const ABAS_RESERVADAS = ['Acessos', 'Historico', 'PedidosSenha']; // o site não lê nem grava estas pelo caminho genérico
 const TENTATIVAS = 3, BLOQUEIO_SEG = 15 * 60;
@@ -123,9 +123,17 @@ function rotear_(acao, pedido, quem) {
   // agenda (a escala do mês fica dentro de cada compromisso, no campo "escala")
   if (acao === 'agendaListar') return { ok: true, compromissos: listar_('Agenda') };
   if (acao === 'agendaSalvar') {
-    exigir_(quem, 'agenda.editar', 'escala.editar');
+    exigir_(quem, 'agenda.editar', 'escala.editar', 'escmidia.editar', 'escinter.editar');
     const opc = { quem: quem };
     if (!pode_(quem, 'agenda.editar')) opc.soCampos = ['escala']; // quem só cuida da escala não muda o resto do dia
+    if (!pode_(quem, 'agenda.editar') && !pode_(quem, 'escala.editar')) {
+      // líder só da Mídia e/ou da Intercessão: mexe só nas funções da escala dele, num dia que já existe
+      const comp = pedido.compromisso || {};
+      const antigo = listar_('Agenda').filter(x => x.id === String(comp.id || ''))[0];
+      if (!antigo) throw new Error('Você não tem permissão para isso. Fale com o responsável.');
+      const minhas = (pode_(quem, 'escmidia.editar') ? FUNCOES_MIDIA_ : []).concat(pode_(quem, 'escinter.editar') ? FUNCOES_INTER_ : []);
+      pedido.compromisso = { id: antigo.id, escala: escalaSoDe_(antigo.escala, comp.escala, minhas) };
+    }
     const c = salvar_('Agenda', pedido.compromisso, opc);
     const alvo = (c.titulo || 'Culto') + ' · ' + dataCurta_(c.data);
     if (!opc.antigo) registrar_(quem, 'agenda', 'criou na agenda', alvo, '', null, 5);
@@ -146,11 +154,14 @@ function rotear_(acao, pedido, quem) {
   if (acao === 'colecaoListar') return { ok: true, registros: listar_(nomeAba_(pedido.colecao)) };
   if (acao === 'colecaoSalvar' || acao === 'colecaoExcluir') {
     const nome = nomeAba_(pedido.colecao);
-    exigir_(quem, nome === 'Escala' ? 'escala.editar' : 'admin');
+    const idReg = String((pedido.registro || {}).id || pedido.id || '');
+    const grupo = (idReg.match(/^(?:pub-)?(midia|inter)-/) || [])[1];
+    if (nome === 'Escala' && grupo) exigir_(quem, 'escala.editar', grupo === 'midia' ? 'escmidia.editar' : 'escinter.editar');
+    else exigir_(quem, nome === 'Escala' ? 'escala.editar' : 'admin');
     if (acao === 'colecaoExcluir') { excluir_(nome, pedido.id); registrar_(quem, 'escala', 'mudou as regras da escala', '', '', null, 30); return { ok: true }; }
     const r = salvar_(nome, pedido.registro, { quem: quem });
-    const pub = String(r.id).match(/^pub-(\d{4})-(\d{2})$/);
-    if (pub) registrar_(quem, 'escala', 'publicou a escala de', MESES_[+pub[2] - 1] + ' de ' + pub[1], '', null, 30);
+    const pub = String(r.id).match(/^pub-(?:(midia|inter)-)?(\d{4})-(\d{2})$/);
+    if (pub) registrar_(quem, 'escala', 'publicou a escala ' + (pub[1] === 'midia' ? 'da Mídia de' : pub[1] === 'inter' ? 'da Intercessão de' : 'de'), MESES_[+pub[3] - 1] + ' de ' + pub[2], '', null, 30);
     else registrar_(quem, 'escala', 'mudou as regras da escala', '', '', null, 30);
     return { ok: true, registro: r };
   }
@@ -404,6 +415,16 @@ function midiaComPermissao_(acao, pedido, quem) {
   return r;
 }
 
+// escalas de cada líder: quem só tem a da Mídia (ou da Intercessão) muda só estas funções do dia
+const FUNCOES_MIDIA_ = ['midia', 'projecao'], FUNCOES_INTER_ = ['intercessao', 'intersecao'];
+function chaveFuncao_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+function escalaSoDe_(antigaTxt, novaTxt, minhas) {
+  const ler = t => { try { const o = JSON.parse(t || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+  const antiga = ler(antigaTxt), nova = typeof novaTxt === 'object' && novaTxt ? novaTxt : ler(novaTxt), out = {};
+  Object.keys(antiga).forEach(k => { if (minhas.indexOf(chaveFuncao_(k)) < 0) out[k] = antiga[k]; });
+  Object.keys(nova).forEach(k => { if (minhas.indexOf(chaveFuncao_(k)) >= 0) out[k] = nova[k]; });
+  return Object.keys(out).length ? JSON.stringify(out) : '';
+}
 function nomeAba_(nome) {
   nome = String(nome || '').trim();
   if (!NOME_ABA_OK.test(nome) || ABAS_RESERVADAS.some(r => norm_(r) === norm_(nome))) throw new Error('Nome de lista inválido.');
